@@ -23,6 +23,19 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 
 ## Technical Reference
 
+### Installation
+
+Follow the commands below to clone the repository, create your environment file, and install the Python dependencies:
+
+```bash
+git clone https://github.com/jpfranca-br/alpr.git
+cd alpr
+sudo nano .env
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
 ### Project Structure
 
 ```
