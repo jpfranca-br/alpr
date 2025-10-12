@@ -312,6 +312,7 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     visit_date = _current_timestamp(raw_timestamp)
 
     summaries: List[Dict[str, Any]] = []
+    pending_notifications: List[tuple[str, str]] = []
     with DB_LOCK:
         cursor = DB_CONNECTION.execute("SELECT DISTINCT plate FROM visits")
         known_plates = {row["plate"] for row in cursor}
@@ -338,7 +339,7 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
                     previous_benefit = _determine_benefit(previous_count)
                     new_benefit = _determine_benefit(new_count)
                     if new_benefit != previous_benefit:
-                        _send_telegram_notification(plate, new_benefit)
+                        pending_notifications.append((plate, new_benefit))
 
         visits_snapshot = _fetch_all_visits_locked()
         total_entries = len(visits_snapshot)
@@ -347,6 +348,9 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         "Database after processing payload: %s",
         visits_snapshot,
     )
+
+    for plate, benefit in pending_notifications:
+        _send_telegram_notification(plate, benefit)
 
     recorded_visits = sum(1 for summary in summaries if "plate" in summary)
     return {
