@@ -336,10 +336,8 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
                     previous_count = visit_counts.get(plate, 0)
                     new_count = previous_count + 1
                     visit_counts[plate] = new_count
-                    previous_benefit = _determine_benefit(previous_count)
-                    new_benefit = _determine_benefit(new_count)
-                    if new_benefit != previous_benefit:
-                        pending_notifications.append((plate, new_benefit))
+                    benefit = _determine_benefit(new_count)
+                    pending_notifications.append((plate, benefit))
 
         visits_snapshot = _fetch_all_visits_locked()
         total_entries = len(visits_snapshot)
