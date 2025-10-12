@@ -58,6 +58,30 @@ pip install requests pillow
 
 3. Open `http://localhost:9999` in your browser and load `index.html`. All fetch requests are relative to the same origin, so no additional proxying or second server is required.
 
+## Testing the API with `curl`
+
+Once `server.py` is running locally on port `9999`, you can exercise both endpoints straight from the command line:
+
+1. **Process a random (aleatory) sample image** – the backend will pick any file under `images/` and return the annotated response from Plate Recognizer. This is useful to ensure the end-to-end integration works without providing your own image.
+
+   ```bash
+   curl http://localhost:9999/get_data
+   ```
+
+   The server responds with a JSON body containing the relative URL of the annotated output image (`image_url`) and the raw API payload (`api_response`).
+
+2. **Process one of your local photos** – post a file using multipart form data. Replace `/path/to/local.jpg` with the image you want to analyze (it can be a file inside or outside the repository).
+
+   ```bash
+   curl -X POST \
+     -F "image=@/path/to/local.jpg" \
+     http://localhost:9999/process
+   ```
+
+   The handler saves the upload, forwards it to Plate Recognizer, and returns the same JSON schema as the random endpoint. Annotated outputs are saved under `output/` and the CRM webhook is notified if reachable.
+
+Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server refuses to start.
+
 ## How It Works
 
 1. **Random sample flow** (`GET /get_data`)
