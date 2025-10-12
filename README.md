@@ -1,25 +1,29 @@
 # ALPR Demo Application
 
-This project is the practical implementation of the capstone project for my Master in Digital Transformation program at PUC-Rio. It is a lightweight demo that showcases how to integrate the [Plate Recognizer](https://platerecognizer.com/) Automatic License Plate Recognition (ALPR) API with a small web UI and an optional CRM companion. You can fetch a random sample image from the `images/` directory, upload your own picture, or capture a frame from the device camera. The backend annotates the image with the Plate Recognizer response and optionally notifies the CRM server, which tracks customer visits and benefits.
+This project is the practical implementation of the capstone project for my Master in Digital Transformation program at PUC-Rio.
+
+## Marketing Overview
+
+The ALPR Demo Application is a turnkey showcase for Automatic License Plate Recognition. In a single download you get a polished user experience that highlights how retailers, mobility companies, or innovation teams can welcome drivers, recognize loyal customers, and delight them with personalized perks. Launch the demo in minutes, walk stakeholders through interactive scenarios, and demonstrate how camera captures, instant recognition, and loyalty automation come together to create memorable touchpoints.
+
+### Feature Highlights
+
+- 🔀 **Random sample** – wow audiences instantly by cycling through curated sample plates and showing how recognition works out of the box.
+- ⬆️ **Manual upload** – drop in any photo from your portfolio to prove the model’s accuracy on real-world imagery.
+- 📸 **Camera capture** – stream live from supported cameras, switch lenses, toggle the torch, and snap frames to simulate drive-through lanes.
+- 🖼️ **Annotated preview** – share the excitement of bounding boxes and JSON payloads rendered side-by-side for transparent results.
+
+### CRM Companion Spotlight (crm.html + crm.py)
+
+- 📈 **Visit tracking** – celebrate repeat visitors by logging every sighting and surfacing their journey.
+- 🎁 **Benefit tiering** – turn plate detections into loyalty tiers and talk through value-packed reward ladders (see [CRM benefit logic](#crm-benefit-logic)).
+- 🌐 **Public dashboard** – keep stakeholders engaged with a live-updating perks board powered by `/crm/benefits`.
 
 > **Note:** You must provide a valid `PLATEREC_TOKEN` environment variable for the backend to communicate with the Plate Recognizer service.
 
-## Functionalities
+## Technical Reference
 
-### Frontend (index.html)
-
-- 🔀 **Random sample** – fetches a random image from the bundled `images/` folder and sends it to the backend for recognition.
-- ⬆️ **Manual upload** – lets you upload any local image; the backend forwards it to the ALPR API and returns annotations.
-- 📸 **Camera capture** – opens a modal that streams from supported cameras, allowing you to switch between lenses, toggle the torch, adjust focus (when available), and capture snapshots.
-- 🖼️ **Annotated preview** – displays the processed image with bounding boxes and the raw JSON response side-by-side.
-
-### CRM companion (crm.html + crm.py)
-
-- 📈 **Visit tracking** – receives webhook notifications from `server.py`, stores visits in SQLite, and exposes REST endpoints.
-- 🎁 **Benefit tiering** – applies business rules to categorize customers into loyalty levels (see [CRM benefit logic](#crm-benefit-logic)).
-- 🌐 **Public dashboard** – `crm.html` consumes the `/crm/benefits` endpoint and renders a periodic, auto-refreshing table.
-
-## Project Structure
+### Project Structure
 
 ```
 .
@@ -33,7 +37,7 @@ This project is the practical implementation of the capstone project for my Mast
 └── crm.py           # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
 ```
 
-## Requirements
+### Requirements
 
 - Python 3.9+
 - A valid Plate Recognizer API token (set through the `PLATEREC_TOKEN` environment variable)
@@ -41,7 +45,7 @@ This project is the practical implementation of the capstone project for my Mast
   - `requests`
   - `Pillow`
 
-## Using `pip` inside a virtual environment
+### Using `pip` inside a virtual environment
 
 Creating an isolated Python environment keeps dependencies scoped to this project. The steps below work on macOS/Linux; replace the activation command for Windows when noted.
 
@@ -54,7 +58,7 @@ pip install requests Pillow
 
 If you later add packages, run `pip install <package>` while the environment is active so that `pip` records them inside `.venv`. When you finish working, deactivate the environment with `deactivate` (or close the shell) and reactivate it when needed.
 
-## Running the Application
+### Running the Application
 
 1. Export your Plate Recognizer token so the backend can authenticate with the API:
    ```bash
@@ -68,7 +72,7 @@ If you later add packages, run `pip install <package>` while the environment is 
 
 3. Open `http://localhost:9999` in your browser and load `index.html`. All fetch requests are relative to the same origin, so no additional proxying or second server is required. The camera modal will request permission the first time you use it.
 
-### CRM dashboard
+#### CRM dashboard
 
 If you want to explore the CRM workflow locally:
 
@@ -80,7 +84,7 @@ If you want to explore the CRM workflow locally:
 2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
 3. Visit `http://localhost:9999/crm.html` (served by `server.py`) to view the benefits dashboard pulling data from `/crm/benefits`. The static dashboard points to the hosted demo API by default—update `API_URL` inside `crm.html` if you prefer your local CRM server.
 
-## Testing the API with `curl`
+### Testing the API with `curl`
 
 Once `server.py` is running locally on port `9999`, you can exercise both endpoints straight from the command line:
 
@@ -104,7 +108,7 @@ Once `server.py` is running locally on port `9999`, you can exercise both endpoi
 
 Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server refuses to start.
 
-## CRM benefit logic
+### CRM benefit logic
 
 The CRM server applies a loyalty program whenever it receives recognition results from `server.py`:
 
@@ -125,18 +129,18 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
 - `GET /benefits` – benefits endpoint without CORS headers (useful for same-origin clients).
 - `GET /debug/memory` – lightweight diagnostic snapshot of the in-memory visit cache.
 
-## Environment variables
+### Environment variables
 
 - `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `server.py`. Without it the HTTP server refuses to start.
 - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm.py`.
 - Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm.py` if needed.
 
-## Accessible web components
+### Accessible web components
 
 - `index.html` – main ALPR workflow. Provides random image selection, file upload, camera capture, and displays the annotated result alongside the raw JSON returned by the API.
 - `crm.html` – CRM loyalty dashboard. Periodically polls the `/crm/benefits` endpoint (defaulting to the hosted sample API) and renders the table of plates, last visit dates, and earned perks.
 
-## Component interaction diagram
+### Component interaction diagram
 
 ```
 ┌─────────────┐        /get_data, /process        ┌────────────┐
@@ -156,7 +160,7 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
                                                └──────────────┘
 ```
 
-## How It Works
+### How It Works
 
 1. **Random sample flow** (`GET /get_data`)
    - The server selects a random file from `images/`.
@@ -169,19 +173,19 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
    - The server stores the upload temporarily in `output/`, forwards it to the API, and annotates the result.
    - As above, it returns the annotated image path and JSON payload to the browser.
 
-## Development Tips
+### Development Tips
 
 - When adding your own images for testing, place them inside the `images/` folder.
 - Annotated files accumulate inside `output/`; feel free to clean it periodically.
 - The backend tries to load a truetype font for the overlays. If none is found, it falls back to the default Pillow bitmap font, producing a warning in the console.
 - The frontend magnifier recalculates dimensions on image load, scroll, and resize events. If you change the layout drastically, review the logic inside `script.js`.
 
-## Troubleshooting
+### Troubleshooting
 
 - **`RuntimeError: Missing environment variable PLATEREC_TOKEN`** – Ensure the token is exported before starting `server.py`.
 - **Font warning** – Install a truetype font (e.g., DejaVu Sans) or update the `font_paths` list in `server.py` so Pillow can render overlay text cleanly.
 - **CORS issues** – When serving the frontend from a different origin, configure CORS headers or proxy the API endpoints so the browser can reach them without cross-origin errors.
 
-## License
+### License
 
 This project is provided as-is for demonstration purposes. Refer to the Plate Recognizer terms for API usage guidelines.
