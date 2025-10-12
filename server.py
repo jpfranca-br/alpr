@@ -7,13 +7,17 @@ import requests
 import time
 import cgi
 from PIL import Image, ImageDraw, ImageFont
+import os
 
 # --- Configuration ---
 PORT = 9999
 IMAGE_DIR = 'images'
 OUTPUT_DIR = 'output'
-API_TOKEN = '0c8a2a1e8154302dbae022b380fcf8fb9b84e2e7'
+API_TOKEN = os.getenv("PLATEREC_TOKEN","")
 API_URL = 'https://api.platerecognizer.com/v1/plate-reader/'
+
+if not API_TOKEN:
+    raise RuntimeError("❌ Missing environment variable PLATEREC_TOKEN")
 
 # Ensure the output directory exists
 os.makedirs(OUTPUT_DIR, exist_ok=True)
