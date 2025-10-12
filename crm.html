@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CRM Benefits Dashboard</title>
+  <title>Painel de Benefícios do CRM</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -105,22 +105,22 @@
   </style>
 </head>
 <body>
-  <h1>CRM Loyalty Benefits</h1>
-  <div class="last-updated" id="last-updated">Fetching data…</div>
+  <h1>Benefícios de Fidelidade do CRM</h1>
+  <div class="last-updated" id="last-updated">Buscando dados…</div>
   <table>
     <thead>
       <tr>
-        <th>Plate</th>
-        <th>Last Visit</th>
-        <th>Benefit</th>
+        <th>Placa</th>
+        <th>Última visita</th>
+        <th>Benefício</th>
       </tr>
     </thead>
     <tbody id="benefits-body">
       <tr>
-        <td colspan="3">Loading benefits…</td>
+        <td colspan="3">Carregando benefícios…</td>
       </tr>
     </tbody>
-    <caption>Data automatically refreshes every 5 seconds.</caption>
+    <caption>Os dados são atualizados automaticamente a cada 5 segundos.</caption>
   </table>
 
   <script>
@@ -176,7 +176,7 @@
       if (benefits.length === 0) {
         bodyElement.innerHTML = `
           <tr>
-            <td colspan="3">No benefits registered yet.</td>
+            <td colspan="3">Nenhum benefício registrado ainda.</td>
           </tr>
         `;
         return;
@@ -212,15 +212,15 @@
       console.error("Failed to load benefits", error);
       bodyElement.innerHTML = `
         <tr>
-          <td colspan="3">⚠️ Unable to fetch benefits: ${error.message}</td>
+          <td colspan="3">⚠️ Não foi possível buscar os benefícios: ${error.message}</td>
         </tr>
       `;
-      lastUpdatedElement.textContent = "Last updated: error";
+      lastUpdatedElement.textContent = "Última atualização: erro";
     }
 
     function updateTimestamp() {
       const now = new Date();
-      lastUpdatedElement.textContent = `Last updated: ${now.toLocaleString()}`;
+      lastUpdatedElement.textContent = `Última atualização: ${now.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
     }
 
     fetchBenefits();
