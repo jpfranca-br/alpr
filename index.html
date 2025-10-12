@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image Sorter + Camera</title>
+    <title>ALPR + CRM PoC</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="main-container">
         <div class="top-pane">
-            <button id="camera-btn">capturar da câmera</button>
-            <button id="sorteio-btn">sorteie imagem</button>
-            <button id="upload-btn">enviar minha imagem</button>
+            <button id="camera-btn">tirar foto</button>
+            <button id="upload-btn">enviar imagem</button>
+            <button id="sorteio-btn">imagem aleatória</button>
             <input id="user-image-input" type="file" accept="image/*" style="display:none" />
         </div>
         <div class="bottom-container">
             <div class="bottom-left-pane">
               <div class="img-container">
-                <img id="display-image" src="" alt="Clique no botão para sortear uma imagem">
+                <img id="display-image" src="" alt="Imagem processada">
               </div>
             </div>
             <div class="bottom-right-pane">
