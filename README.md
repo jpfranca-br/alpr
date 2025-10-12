@@ -1,6 +1,6 @@
 # ALPR Demo Application
 
-This project is a lightweight demo that showcases how to integrate the [Plate Recognizer](https://platerecognizer.com/) Automatic License Plate Recognition (ALPR) API with a small web UI and an optional CRM companion. You can fetch a random sample image from the `images/` directory, upload your own picture, or (on the `index2.html` page) capture a frame from the device camera. The backend annotates the image with the Plate Recognizer response and optionally notifies the CRM server, which tracks customer visits and benefits.
+This project is the practical implementation of the capstone project for my Master in Digital Transformation program at PUC-Rio. It is a lightweight demo that showcases how to integrate the [Plate Recognizer](https://platerecognizer.com/) Automatic License Plate Recognition (ALPR) API with a small web UI and an optional CRM companion. You can fetch a random sample image from the `images/` directory, upload your own picture, or capture a frame from the device camera. The backend annotates the image with the Plate Recognizer response and optionally notifies the CRM server, which tracks customer visits and benefits.
 
 > **Note:** You must provide a valid `PLATEREC_TOKEN` environment variable for the backend to communicate with the Plate Recognizer service.
 
@@ -10,13 +10,8 @@ This project is a lightweight demo that showcases how to integrate the [Plate Re
 
 - 🔀 **Random sample** – fetches a random image from the bundled `images/` folder and sends it to the backend for recognition.
 - ⬆️ **Manual upload** – lets you upload any local image; the backend forwards it to the ALPR API and returns annotations.
+- 📸 **Camera capture** – opens a modal that streams from supported cameras, allowing you to switch between lenses, toggle the torch, adjust focus (when available), and capture snapshots.
 - 🖼️ **Annotated preview** – displays the processed image with bounding boxes and the raw JSON response side-by-side.
-
-### Optional camera capture (index2.html)
-
-- 📸 **Camera integration** – capture frames directly from a webcam/mobile camera.
-- 💡 **Device controls** – attempt to toggle torch/flash, switch cameras, and adjust focus when the hardware allows it.
-- 🔄 **Shared processing pipeline** – camera captures are sent through the same `/process` endpoint used for file uploads.
 
 ### CRM companion (crm.html + crm.py)
 
@@ -30,13 +25,12 @@ This project is a lightweight demo that showcases how to integrate the [Plate Re
 .
 ├── images/          # Sample images used for the random picker feature
 ├── output/          # Generated annotated images (created at runtime)
-├── index.html       # Main front-end markup (random/upload workflows)
-├── index2.html      # Alternate UI with camera capture controls
-├── crm.html         # CRM benefits dashboard
-├── style.css        # Layout and magnifier styling
+├── index.html       # Main front-end markup (random/upload/camera workflows)
+├── crm.html         # CRM benefits dashboard (static page)
+├── style.css        # Layout and camera modal styling
 ├── script.js        # Browser logic (fetch, upload, magnifier, camera helpers)
 ├── server.py        # Simple HTTP server + Plate Recognizer integration
-└── crm.py           # Optional CRM webhook receiver + SQLite persistence
+└── crm.py           # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
 ```
 
 ## Requirements
@@ -55,7 +49,7 @@ Creating an isolated Python environment keeps dependencies scoped to this projec
 python3 -m venv .venv          # create the virtual environment (choose any folder name)
 source .venv/bin/activate      # activate it (use `.venv\Scripts\activate` on Windows PowerShell)
 pip install --upgrade pip      # optional but recommended
-pip install -r requirements.txt
+pip install requests Pillow
 ```
 
 If you later add packages, run `pip install <package>` while the environment is active so that `pip` records them inside `.venv`. When you finish working, deactivate the environment with `deactivate` (or close the shell) and reactivate it when needed.
@@ -72,7 +66,7 @@ If you later add packages, run `pip install <package>` while the environment is 
    python server.py
    ```
 
-3. Open `http://localhost:9999` in your browser and load `index.html`. All fetch requests are relative to the same origin, so no additional proxying or second server is required.
+3. Open `http://localhost:9999` in your browser and load `index.html`. All fetch requests are relative to the same origin, so no additional proxying or second server is required. The camera modal will request permission the first time you use it.
 
 ### CRM dashboard
 
@@ -82,9 +76,9 @@ If you want to explore the CRM workflow locally:
    ```bash
    python crm.py
    ```
-   It listens on `http://localhost:10000` and automatically creates `crm.db` in the repository root.
+   It listens on `http://localhost:10000`, automatically creates `crm.db` in the repository root, and can optionally send Telegram updates when loyalty tiers change.
 2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
-3. Visit `http://localhost:9999/crm.html` (served by `server.py`) to view the benefits dashboard pulling data from `/crm/benefits`.
+3. Visit `http://localhost:9999/crm.html` (served by `server.py`) to view the benefits dashboard pulling data from `/crm/benefits`. The static dashboard points to the hosted demo API by default—update `API_URL` inside `crm.html` if you prefer your local CRM server.
 
 ## Testing the API with `curl`
 
@@ -127,26 +121,28 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
 
 - `GET /visits` – chronological list of visit entries.
 - `GET /consolidated` – aggregated totals per plate.
-- `GET /crm/benefits` – same consolidated data plus the loyalty tier (with permissive CORS).
+- `GET /crm/benefits` – same consolidated data plus the loyalty tier (with permissive CORS, used by `crm.html`).
+- `GET /benefits` – benefits endpoint without CORS headers (useful for same-origin clients).
+- `GET /debug/memory` – lightweight diagnostic snapshot of the in-memory visit cache.
 
 ## Environment variables
 
 - `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `server.py`. Without it the HTTP server refuses to start.
-- Optional: define `PLATEREC_TOKEN` in a `.env` file and export it before launching, or inject it in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm.py` if needed.
+- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm.py`.
+- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm.py` if needed.
 
 ## Accessible web components
 
-- `index.html` – main ALPR workflow. Provides random image selection and file upload, displays the annotated result, and lists the raw JSON returned by the API.
+- `index.html` – main ALPR workflow. Provides random image selection, file upload, camera capture, and displays the annotated result alongside the raw JSON returned by the API.
 - `crm.html` – CRM loyalty dashboard. Periodically polls the `/crm/benefits` endpoint (defaulting to the hosted sample API) and renders the table of plates, last visit dates, and earned perks.
-- `index2.html` (optional) – extended UI including camera capture controls, suitable for devices with supported WebRTC features.
 
 ## Component interaction diagram
 
 ```
 ┌─────────────┐        /get_data, /process        ┌────────────┐
 │  index.html │ ───────────────────────────────▶ │  server.py │
-│  index2.html│        Annotated response        │  (backend) │
-└──────┬──────┘ ◀─────────────────────────────── └────┬──────┘
+└──────┬──────┘        Annotated response        │  (backend) │
+       │ ◀────────────────────────────────────── └────┬──────┘
        │                                              │
        │ fetch /crm/benefits                          │ calls Plate Recognizer API
        ▼                                              ▼
