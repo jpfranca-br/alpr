@@ -41,6 +41,72 @@ def get_visits_snapshot() -> List[Dict[str, str]]:
         return [dict(entry) for entry in VISITS]
 
 
+def _build_consolidated(visits: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """Aggregate visit records by plate."""
+
+    consolidated: Dict[str, Dict[str, Any]] = {}
+    for visit in visits:
+        plate = visit.get("plate")
+        visit_date = visit.get("visit_date")
+        if not plate or not visit_date:
+            continue
+
+        record = consolidated.setdefault(
+            plate,
+            {"plate": plate, "last_visit": visit_date, "number_of_visits": 0},
+        )
+        record["number_of_visits"] += 1
+        if visit_date > record["last_visit"]:
+            record["last_visit"] = visit_date
+
+    return sorted(consolidated.values(), key=lambda item: item["plate"])
+
+
+def get_consolidated_snapshot() -> List[Dict[str, Any]]:
+    """Return a consolidated view of the visits grouped by plate."""
+
+    with VISITS_LOCK:
+        visits_copy = list(VISITS)
+    return _build_consolidated(visits_copy)
+
+
+def _determine_benefit(number_of_visits: int) -> str:
+    """Return the loyalty benefit description for a visit count."""
+
+    if number_of_visits <= 0:
+        return "Sem visitas registradas"
+    if number_of_visits == 1:
+        return "Primeiro abastecimento! Explique ao cliente o programa de fidelidade"
+    if 1 < number_of_visits <= 3:
+        return "Cliente nível 1. Café espresso gratuito na loja de conveniência"
+    if 3 < number_of_visits <= 10:
+        return (
+            "Cliente nível 2. Café espresso e pão de queijo gratuitos na loja de "
+            "conveniência"
+        )
+    return (
+        "Cliente nível 3. Desconto de 15 centavos por litro aplicado na bomba. "
+        "Café espresso e pão de queijo gratuitos na loja de conveniência"
+    )
+
+
+def get_benefits_snapshot() -> List[Dict[str, str]]:
+    """Return the benefits associated with each plate."""
+
+    consolidated = get_consolidated_snapshot()
+    benefits: List[Dict[str, str]] = []
+    for record in consolidated:
+        number_of_visits = int(record.get("number_of_visits", 0))
+        benefits.append(
+            {
+                "plate": record["plate"],
+                "last_visit": record["last_visit"],
+                "benefit": _determine_benefit(number_of_visits),
+            }
+        )
+    return benefits
+
+
 def _current_timestamp(fallback: Optional[str]) -> str:
     """Return the provided timestamp or the current UTC time in ISO format."""
 
@@ -234,6 +300,18 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             LOGGER.info("GET /visits requested. Returning current in-memory state.")
             visits_snapshot = get_visits_snapshot()
             self._send_json({"visits": visits_snapshot})
+            return
+
+        if self.path == "/consolidated":
+            LOGGER.info("GET /consolidated requested. Returning aggregated state.")
+            consolidated_snapshot = get_consolidated_snapshot()
+            self._send_json({"consolidated": consolidated_snapshot})
+            return
+
+        if self.path == "/benefits":
+            LOGGER.info("GET /benefits requested. Returning loyalty benefits.")
+            benefits_snapshot = get_benefits_snapshot()
+            self._send_json({"benefits": benefits_snapshot})
             return
 
         if self.path == "/debug/memory":
