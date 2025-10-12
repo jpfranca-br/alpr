@@ -25,12 +25,26 @@ html, body {
   justify-content: center;
   align-items: center;
   border-bottom: 2px solid #555;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
 }
 
 .top-pane button {
   padding: 10px 20px;
-  font-size: 1.2em;
+  font-size: 1.1em;
   cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  background: #4a90e2;
+  color: #fff;
+  transition: background 0.2s ease;
+}
+
+.top-pane button:hover,
+.top-pane button:focus {
+  background: #357acb;
+  outline: none;
 }
 
 /* Bottom split: left = image, right = JSON */
@@ -119,4 +133,128 @@ pre {
   background-color: #1e1e1e;
   padding: 10px;
   border-radius: 5px;
+}
+
+/* ============================
+   Camera modal
+   ============================ */
+.camera-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 1000;
+}
+
+.camera-modal.active {
+  display: flex;
+}
+
+.camera-modal__dialog {
+  background: #1d1d1d;
+  border-radius: 12px;
+  width: min(640px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.camera-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #2c2c2c;
+  border-bottom: 1px solid #444;
+}
+
+.camera-close {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1.5em;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.camera-video-wrapper {
+  background: #000;
+  position: relative;
+  padding-top: 56.25%;
+}
+
+.camera-video-wrapper video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-controls {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #242424;
+}
+
+.camera-controls__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.camera-controls button {
+  padding: 10px 16px;
+  font-size: 1em;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: #4a90e2;
+  color: #fff;
+  transition: background 0.2s ease;
+}
+
+.camera-controls button:disabled {
+  cursor: not-allowed;
+  background: #555;
+}
+
+.camera-controls button:hover:not(:disabled),
+.camera-controls button:focus-visible:not(:disabled) {
+  background: #357acb;
+  outline: none;
+}
+
+.camera-controls button.primary {
+  flex: 1 1 auto;
+  background: #28a745;
+}
+
+.camera-controls button.primary:hover,
+.camera-controls button.primary:focus-visible {
+  background: #1f8a39;
+}
+
+.camera-controls label {
+  font-size: 0.95em;
+  color: #ccc;
+}
+
+.camera-controls input[type="range"] {
+  flex: 1 1 150px;
+}
+
+.camera-hint {
+  font-size: 0.85em;
+  color: #aaa;
+  margin: 0;
 }
