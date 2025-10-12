@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Benefits Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      background: linear-gradient(180deg, #f8fafc 0%, #d9e2ec 100%);
+      min-height: 100vh;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 4vw, 2.5rem);
+      color: #0f172a;
+      text-align: center;
+      letter-spacing: 0.03em;
+    }
+
+    table {
+      width: min(960px, 100%);
+      border-collapse: collapse;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 30px 50px rgba(15, 23, 42, 0.12);
+    }
+
+    thead {
+      background: linear-gradient(135deg, #2563eb, #0891b2);
+      color: white;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.85rem;
+    }
+
+    th,
+    td {
+      padding: 1rem 1.2rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+      font-size: 0.95rem;
+    }
+
+    tbody tr:nth-child(even) {
+      background: rgba(226, 232, 240, 0.35);
+    }
+
+    tbody tr:hover {
+      background: rgba(148, 163, 184, 0.35);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 9999px;
+      background: rgba(59, 130, 246, 0.12);
+      color: #1d4ed8;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .last-updated {
+      font-size: 0.9rem;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.75);
+      padding: 0.6rem 1rem;
+      border-radius: 999px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    }
+
+    caption {
+      caption-side: bottom;
+      padding: 1rem;
+      font-size: 0.85rem;
+      color: #475569;
+      text-align: right;
+    }
+
+    @media (max-width: 640px) {
+      table {
+        font-size: 0.85rem;
+      }
+
+      th,
+      td {
+        padding: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>CRM Loyalty Benefits</h1>
+  <div class="last-updated" id="last-updated">Fetching data…</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Plate</th>
+        <th>Last Visit</th>
+        <th>Benefit</th>
+      </tr>
+    </thead>
+    <tbody id="benefits-body">
+      <tr>
+        <td colspan="3">Loading benefits…</td>
+      </tr>
+    </tbody>
+    <caption>Data automatically refreshes every 5 seconds.</caption>
+  </table>
+
+  <script>
+    const API_URL = "http://localhost:10000/benefits";
+    const REFRESH_INTERVAL_MS = 5000;
+
+    const bodyElement = document.getElementById("benefits-body");
+    const lastUpdatedElement = document.getElementById("last-updated");
+
+    async function fetchBenefits() {
+      try {
+        const response = await fetch(API_URL, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`Request failed with status ${response.status}`);
+        }
+        const data = await response.json();
+        if (!data || !Array.isArray(data.benefits)) {
+          throw new Error("Unexpected response payload");
+        }
+        renderBenefits(data.benefits);
+        updateTimestamp();
+      } catch (error) {
+        renderError(error);
+      }
+    }
+
+    function renderBenefits(benefits) {
+      if (benefits.length === 0) {
+        bodyElement.innerHTML = `
+          <tr>
+            <td colspan="3">No benefits registered yet.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      bodyElement.innerHTML = benefits.map((benefit) => {
+        const plate = benefit.plate ?? "—";
+        const lastVisit = benefit.last_visit ?? "—";
+        const benefitText = benefit.benefit ?? "—";
+        return `
+          <tr>
+            <td><span class="status">${plate}</span></td>
+            <td>${lastVisit}</td>
+            <td>${benefitText}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderError(error) {
+      console.error("Failed to load benefits", error);
+      bodyElement.innerHTML = `
+        <tr>
+          <td colspan="3">⚠️ Unable to fetch benefits: ${error.message}</td>
+        </tr>
+      `;
+      lastUpdatedElement.textContent = "Last updated: error";
+    }
+
+    function updateTimestamp() {
+      const now = new Date();
+      lastUpdatedElement.textContent = `Last updated: ${now.toLocaleString()}`;
+    }
+
+    fetchBenefits();
+    setInterval(fetchBenefits, REFRESH_INTERVAL_MS);
+  </script>
+</body>
+</html>
