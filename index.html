@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Sorter</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="main-container">
+        <div class="top-pane">
+            <button id="sorteio-btn">sorteie imagem</button>
+            <button id="upload-btn">enviar minha imagem</button>
+            <input id="user-image-input" type="file" accept="image/*" style="display:none" />
+        </div>
+        <div class="bottom-container">
+            <div class="bottom-left-pane">
+              <div class="img-container">
+                <img id="display-image" src="" alt="Clique no botão para sortear uma imagem">
+              </div>
+            </div>
+            <div class="bottom-right-pane">
+                <h3>API Response (JSON)</h3>
+                <pre><code id="json-output"></code></pre>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
