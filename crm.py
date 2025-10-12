@@ -1,0 +1,193 @@
+"""CRM server for handling license plate visits.
+
+This module exposes an HTTP server that listens on port 10000 and accepts
+JSON payloads produced by ``server.py``. Each payload contains a list of car
+recognition results along with their candidate license plates. The CRM server
+maintains an in-memory list of visits with the schema ``{"plate": str,
+"visit_date": str}``.
+
+Processing rules:
+* Candidates with a score lower than 0.7 are ignored.
+* If any candidate for a car already exists in the database, a new visit is
+  recorded for that plate.
+* Otherwise the candidate with the highest score (≥ 0.7) creates a new entry.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Dict, List, Optional
+
+SCORE_THRESHOLD = 0.7
+PORT = 10000
+
+# In-memory list of visit records: [{"plate": str, "visit_date": str}, ...]
+VISITS: List[Dict[str, str]] = []
+VISITS_LOCK = threading.Lock()
+
+
+def _current_timestamp(fallback: Optional[str]) -> str:
+    """Return the provided timestamp or the current UTC time in ISO format."""
+
+    if fallback:
+        return fallback
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _process_car(
+    car_index: int,
+    candidates: List[Dict[str, Any]],
+    visit_date: str,
+    known_plates: set[str],
+) -> Optional[Dict[str, Any]]:
+    """Apply the CRM logic for a single car result.
+
+    Returns a summary dict describing the performed action, or ``None`` if the
+    car was ignored (e.g., no candidate met the score threshold).
+    """
+
+    valid_candidates = [
+        candidate
+        for candidate in candidates
+        if candidate.get("plate") and candidate.get("score", 0) >= SCORE_THRESHOLD
+    ]
+
+    if not valid_candidates:
+        return {
+            "car_index": car_index,
+            "action": "ignored",
+            "reason": "no candidates above threshold",
+        }
+
+    # Check whether any candidate already exists in the database.
+    existing_plate = next(
+        (candidate["plate"] for candidate in valid_candidates if candidate["plate"] in known_plates),
+        None,
+    )
+
+    if existing_plate:
+        VISITS.append({"plate": existing_plate, "visit_date": visit_date})
+        return {
+            "car_index": car_index,
+            "action": "recorded_existing_plate",
+            "plate": existing_plate,
+        }
+
+    # No known plate; create a new entry using the highest scoring candidate.
+    best_candidate = max(valid_candidates, key=lambda candidate: candidate["score"])
+    plate = best_candidate["plate"]
+    VISITS.append({"plate": plate, "visit_date": visit_date})
+    known_plates.add(plate)
+    return {
+        "car_index": car_index,
+        "action": "recorded_new_plate",
+        "plate": plate,
+        "score": best_candidate["score"],
+    }
+
+
+def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Process the JSON payload and update the in-memory database."""
+
+    results = payload.get("results", [])
+    visit_date = _current_timestamp(payload.get("timestamp"))
+
+    summaries: List[Dict[str, Any]] = []
+    with VISITS_LOCK:
+        known_plates = {entry["plate"] for entry in VISITS}
+
+        for index, car in enumerate(results):
+            summary = _process_car(
+                car_index=index,
+                candidates=car.get("candidates", []),
+                visit_date=visit_date,
+                known_plates=known_plates,
+            )
+            if summary:
+                summaries.append(summary)
+
+        total_entries = len(VISITS)
+
+    recorded_visits = sum(1 for summary in summaries if "plate" in summary)
+    return {
+        "recorded_visits": recorded_visits,
+        "total_entries": total_entries,
+        "details": summaries,
+    }
+
+
+class CRMRequestHandler(BaseHTTPRequestHandler):
+    """HTTP handler for the CRM server."""
+
+    server_version = "CRMServer/1.0"
+
+    def _send_json(self, payload: Dict[str, Any], status_code: int = 200) -> None:
+        response = json.dumps(payload).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(response)))
+        self.end_headers()
+        self.wfile.write(response)
+
+    def do_POST(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
+        if self.path not in {"/", "/events"}:
+            self.send_error(404, "Endpoint not found")
+            return
+
+        content_length = self.headers.get("Content-Length")
+        if content_length is None:
+            self.send_error(411, "Content-Length header required")
+            return
+
+        try:
+            length = int(content_length)
+        except ValueError:
+            self.send_error(400, "Invalid Content-Length header")
+            return
+
+        body = self.rfile.read(length)
+        try:
+            payload = json.loads(body.decode("utf-8"))
+        except json.JSONDecodeError as exc:
+            self.send_error(400, f"Invalid JSON payload: {exc}")
+            return
+
+        if not isinstance(payload, dict):
+            self.send_error(400, "JSON payload must be an object")
+            return
+
+        response_payload = process_payload(payload)
+        self._send_json(response_payload, status_code=200)
+
+    def do_GET(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
+        if self.path == "/visits":
+            with VISITS_LOCK:
+                visits_snapshot = list(VISITS)
+            self._send_json({"visits": visits_snapshot})
+            return
+
+        self.send_error(404, "Endpoint not found")
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+        """Log to stdout with the default behaviour."""
+
+        super().log_message(format, *args)
+
+
+def run_server() -> None:
+    """Run the CRM HTTP server."""
+
+    server_address = ("", PORT)
+    with ThreadingHTTPServer(server_address, CRMRequestHandler) as httpd:
+        print(f"✅ CRM server listening on http://localhost:{PORT}")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\n👋 CRM server shutting down...")
+
+
+if __name__ == "__main__":
+    run_server()
