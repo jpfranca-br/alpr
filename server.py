@@ -15,6 +15,7 @@ IMAGE_DIR = 'images'
 OUTPUT_DIR = 'output'
 API_TOKEN = os.getenv("PLATEREC_TOKEN","")
 API_URL = 'https://api.platerecognizer.com/v1/plate-reader/'
+CRM_URL = 'http://localhost:10000/'
 
 if not API_TOKEN:
     raise RuntimeError("❌ Missing environment variable PLATEREC_TOKEN")
@@ -91,10 +92,21 @@ def draw_annotations(image_path: str, api_data: dict) -> str:
 def process_image(image_path: str) -> dict:
     api_data = call_plate_api(image_path)
     output_path = draw_annotations(image_path, api_data)
-    return {
+    payload = {
         "image_url": f"/{output_path}",
         "api_response": api_data
     }
+    notify_crm(payload)
+    return payload
+
+
+def notify_crm(payload: dict) -> None:
+    try:
+        response = requests.post(CRM_URL, json=payload, timeout=5)
+        response.raise_for_status()
+        print(f"✅ CRM notified at {CRM_URL} (status {response.status_code})")
+    except Exception as exc:
+        print(f"⚠️  Warning: Failed to notify CRM at {CRM_URL}: {exc}")
 
 class MyHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
