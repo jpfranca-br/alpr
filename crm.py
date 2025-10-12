@@ -129,8 +129,30 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Process the JSON payload and update the in-memory database."""
 
     LOGGER.info("Received payload: %s", payload)
-    results = payload.get("results", [])
-    visit_date = _current_timestamp(payload.get("timestamp"))
+
+    # ``server.py`` forwards the response from the ALPR service, but depending on
+    # the deployment the service may wrap the results one level deeper (under an
+    # ``api_response`` key). Support both shapes so we keep recording visits even
+    # if the structure changes slightly.
+    api_response = payload.get("api_response")
+    if isinstance(api_response, dict) and isinstance(api_response.get("results"), list):
+        results = api_response.get("results", [])
+    else:
+        results = payload.get("results", [])
+
+    if not isinstance(results, list):
+        LOGGER.warning(
+            "Unexpected results payload shape. Expected list but received %s. Ignoring payload.",
+            type(results).__name__,
+        )
+        results = []
+
+    # Use the timestamp provided by the ALPR response if available, otherwise
+    # fall back to the previous behaviour and use the current time.
+    raw_timestamp = payload.get("timestamp")
+    if not raw_timestamp and isinstance(api_response, dict):
+        raw_timestamp = api_response.get("timestamp")
+    visit_date = _current_timestamp(raw_timestamp)
 
     summaries: List[Dict[str, Any]] = []
     with VISITS_LOCK:
