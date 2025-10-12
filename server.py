@@ -4,6 +4,7 @@ import os
 import random
 import json
 import requests
+import threading
 import time
 import cgi
 from PIL import Image, ImageDraw, ImageFont
@@ -100,7 +101,6 @@ def process_image(image_path: str) -> dict:
         "image_url": f"/{output_path}",
         "api_response": api_data
     }
-    notify_crm(payload)
     return payload
 
 
@@ -130,6 +130,7 @@ class MyHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps(payload).encode('utf-8'))
+                threading.Thread(target=notify_crm, args=(payload,), daemon=True).start()
             except Exception as e:
                 self.send_error(500, f"Server error (GET /get_data): {e}")
             return
@@ -167,6 +168,7 @@ class MyHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header('Content-type', 'application/json')
                 self.end_headers()
                 self.wfile.write(json.dumps(payload).encode('utf-8'))
+                threading.Thread(target=notify_crm, args=(payload,), daemon=True).start()
             except Exception as e:
                 self.send_error(500, f"Server error (POST /process): {e}")
             return
