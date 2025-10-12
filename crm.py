@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+import requests
 
 SCORE_THRESHOLD = 0.7
 PORT = 10000
@@ -54,6 +57,22 @@ _initialize_database()
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 LOGGER = logging.getLogger(__name__)
+
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+TELEGRAM_API_URL = (
+    f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    if TELEGRAM_BOT_TOKEN
+    else None
+)
+
+if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
+    LOGGER.info("Telegram notifications enabled for chat %s", TELEGRAM_CHAT_ID)
+else:
+    LOGGER.info(
+        "Telegram notifications disabled. Provide TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to enable."
+    )
 
 
 def _fetch_all_visits_locked() -> List[Dict[str, str]]:
@@ -120,6 +139,36 @@ def _determine_benefit(number_of_visits: int) -> str:
         "Cliente nível 3. Desconto de 15 centavos por litro aplicado na bomba. "
         "Café espresso e pão de queijo gratuitos na loja de conveniência"
     )
+
+
+def _send_telegram_notification(plate: str, benefit: str) -> None:
+    """Send a Telegram notification announcing a benefit update."""
+
+    if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID and TELEGRAM_API_URL):
+        LOGGER.debug(
+            "Skipping Telegram notification for plate %s because integration is disabled.",
+            plate,
+        )
+        return
+
+    message = (
+        "🚗 Novo benefício gerado!\n"
+        f"Placa: {plate}\n"
+        f"Benefício: {benefit}"
+    )
+
+    payload = {"chat_id": TELEGRAM_CHAT_ID, "text": message}
+
+    try:
+        response = requests.post(TELEGRAM_API_URL, json=payload, timeout=10)
+        response.raise_for_status()
+        LOGGER.info("Telegram notification sent for plate %s", plate)
+    except Exception as exc:  # pragma: no cover - network errors are environment-specific
+        LOGGER.warning(
+            "Failed to send Telegram notification for plate %s: %s",
+            plate,
+            exc,
+        )
 
 
 def get_benefits_snapshot() -> List[Dict[str, str]]:
@@ -266,6 +315,10 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     with DB_LOCK:
         cursor = DB_CONNECTION.execute("SELECT DISTINCT plate FROM visits")
         known_plates = {row["plate"] for row in cursor}
+        counts_cursor = DB_CONNECTION.execute(
+            "SELECT plate, COUNT(*) as visit_count FROM visits GROUP BY plate"
+        )
+        visit_counts = {row["plate"]: int(row["visit_count"]) for row in counts_cursor}
 
         for index, car in enumerate(results):
             LOGGER.info("Processing car %s with data: %s", index, car)
@@ -277,6 +330,15 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
             )
             if summary:
                 summaries.append(summary)
+                plate = summary.get("plate")
+                if plate:
+                    previous_count = visit_counts.get(plate, 0)
+                    new_count = previous_count + 1
+                    visit_counts[plate] = new_count
+                    previous_benefit = _determine_benefit(previous_count)
+                    new_benefit = _determine_benefit(new_count)
+                    if new_benefit != previous_benefit:
+                        _send_telegram_notification(plate, new_benefit)
 
         visits_snapshot = _fetch_all_visits_locked()
         total_entries = len(visits_snapshot)
