@@ -68,17 +68,21 @@ def draw_annotations(image_path: str, api_data: dict) -> str:
             # Plate box (red) + candidates text
             if 'box' in result:
                 box = result['box']
-                shape = [(box['xmin'], box['ymin']), (box['xmax'], box['ymax'])]
+                xmin = max(0, box['xmin'] - 5)
+                ymin = max(0, box['ymin'] - 5)
+                xmax = min(img.width - 1, box['xmax'] + 5)
+                ymax = min(img.height - 1, box['ymax'] + 5)
+                shape = [(xmin, ymin), (xmax, ymax)]
                 draw.rectangle(shape, outline="red", width=5)
 
-                text_y = box['ymax'] + 5
+                text_y = ymax + 5
                 for candidate in result.get('candidates', []):
                     plate = candidate.get('plate', 'N/A')
                     score = candidate.get('score', 0)
                     text = f"{plate} - {score:.3f}"
-                    text_bbox = draw.textbbox((box['xmin'], text_y), text, font=font)
+                    text_bbox = draw.textbbox((xmin, text_y), text, font=font)
                     draw.rectangle(text_bbox, fill=(0, 0, 0, 128))
-                    draw.text((box['xmin'], text_y), text, font=font, fill="red")
+                    draw.text((xmin, text_y), text, font=font, fill="red")
                     text_y += FONT_SIZE + 4
 
         epoch_time = int(time.time())
