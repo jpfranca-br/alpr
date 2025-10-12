@@ -3,8 +3,8 @@
 This module exposes an HTTP server that listens on port 10000 and accepts
 JSON payloads produced by ``server.py``. Each payload contains a list of car
 recognition results along with their candidate license plates. The CRM server
-maintains an in-memory list of visits with the schema ``{"plate": str,
-"visit_date": str}``.
+persists visits in a lightweight SQLite database with the schema
+``{"plate": str, "visit_date": str}``.
 
 Processing rules:
 * Candidates with a score lower than 0.7 are ignored.
@@ -17,28 +17,60 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 SCORE_THRESHOLD = 0.7
 PORT = 10000
 
-# In-memory list of visit records: [{"plate": str, "visit_date": str}, ...]
-VISITS: List[Dict[str, str]] = []
-VISITS_LOCK = threading.Lock()
+# SQLite database storing visit records.
+DB_PATH = Path(__file__).with_name("crm.db")
+DB_CONNECTION = sqlite3.connect(DB_PATH, check_same_thread=False)
+DB_CONNECTION.row_factory = sqlite3.Row
+DB_LOCK = threading.Lock()
+
+
+def _initialize_database() -> None:
+    """Create the visits table if it doesn't already exist."""
+
+    with DB_CONNECTION:
+        DB_CONNECTION.execute(
+            """
+            CREATE TABLE IF NOT EXISTS visits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                plate TEXT NOT NULL,
+                visit_date TEXT NOT NULL
+            )
+            """
+        )
+
+
+_initialize_database()
 
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 LOGGER = logging.getLogger(__name__)
 
 
-def get_visits_snapshot() -> List[Dict[str, str]]:
-    """Return a thread-safe copy of the in-memory visits."""
+def _fetch_all_visits_locked() -> List[Dict[str, str]]:
+    """Return all visits in insertion order. Caller must hold ``DB_LOCK``."""
 
-    with VISITS_LOCK:
-        return [dict(entry) for entry in VISITS]
+    cursor = DB_CONNECTION.execute(
+        "SELECT plate, visit_date FROM visits ORDER BY id ASC"
+    )
+    rows = cursor.fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_visits_snapshot() -> List[Dict[str, str]]:
+    """Return a thread-safe copy of the stored visits."""
+
+    with DB_LOCK:
+        return _fetch_all_visits_locked()
 
 
 def _build_consolidated(visits: List[Dict[str, str]]) -> List[Dict[str, Any]]:
@@ -65,8 +97,8 @@ def _build_consolidated(visits: List[Dict[str, str]]) -> List[Dict[str, Any]]:
 def get_consolidated_snapshot() -> List[Dict[str, Any]]:
     """Return a consolidated view of the visits grouped by plate."""
 
-    with VISITS_LOCK:
-        visits_copy = list(VISITS)
+    with DB_LOCK:
+        visits_copy = _fetch_all_visits_locked()
     return _build_consolidated(visits_copy)
 
 
@@ -113,6 +145,16 @@ def _current_timestamp(fallback: Optional[str]) -> str:
     if fallback:
         return fallback
     return datetime.now(timezone.utc).isoformat()
+
+
+def _insert_visit_locked(plate: str, visit_date: str) -> None:
+    """Persist a new visit for ``plate``. Caller must hold ``DB_LOCK``."""
+
+    DB_CONNECTION.execute(
+        "INSERT INTO visits (plate, visit_date) VALUES (?, ?)",
+        (plate, visit_date),
+    )
+    DB_CONNECTION.commit()
 
 
 def _process_car(
@@ -165,7 +207,7 @@ def _process_car(
             existing_plate,
             visit_date,
         )
-        VISITS.append({"plate": existing_plate, "visit_date": visit_date})
+        _insert_visit_locked(existing_plate, visit_date)
         return {
             "car_index": car_index,
             "action": "recorded_existing_plate",
@@ -181,7 +223,7 @@ def _process_car(
         plate,
         best_candidate["score"],
     )
-    VISITS.append({"plate": plate, "visit_date": visit_date})
+    _insert_visit_locked(plate, visit_date)
     known_plates.add(plate)
     return {
         "car_index": car_index,
@@ -221,8 +263,9 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     visit_date = _current_timestamp(raw_timestamp)
 
     summaries: List[Dict[str, Any]] = []
-    with VISITS_LOCK:
-        known_plates = {entry["plate"] for entry in VISITS}
+    with DB_LOCK:
+        cursor = DB_CONNECTION.execute("SELECT DISTINCT plate FROM visits")
+        known_plates = {row["plate"] for row in cursor}
 
         for index, car in enumerate(results):
             LOGGER.info("Processing car %s with data: %s", index, car)
@@ -235,11 +278,12 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
             if summary:
                 summaries.append(summary)
 
-        visits_snapshot = list(VISITS)
+        visits_snapshot = _fetch_all_visits_locked()
         total_entries = len(visits_snapshot)
 
     LOGGER.info(
-        "In-memory database after processing payload: %s", visits_snapshot
+        "Database after processing payload: %s",
+        visits_snapshot,
     )
 
     recorded_visits = sum(1 for summary in summaries if "plate" in summary)
