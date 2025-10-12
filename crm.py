@@ -152,9 +152,8 @@ def _send_telegram_notification(plate: str, benefit: str) -> None:
         return
 
     message = (
-        "🚗 Novo benefício gerado!\n"
-        f"Placa: {plate}\n"
-        f"Benefício: {benefit}"
+        f"🚗 {plate}\n"
+        f"{benefit}"
     )
 
     payload = {"chat_id": TELEGRAM_CHAT_ID, "text": message}
