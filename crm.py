@@ -299,13 +299,26 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
 
     server_version = "CRMServer/1.0"
 
-    def _send_json(self, payload: Dict[str, Any], status_code: int = 200) -> None:
+    def _send_json(
+        self,
+        payload: Dict[str, Any],
+        status_code: int = 200,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> None:
         response = json.dumps(payload).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(response)))
+        if headers:
+            for header_name, header_value in headers.items():
+                self.send_header(header_name, header_value)
         self.end_headers()
         self.wfile.write(response)
+
+    def _send_benefits(self, *, allow_cors: bool = False) -> None:
+        benefits_snapshot = get_benefits_snapshot()
+        response_headers = {"Access-Control-Allow-Origin": "*"} if allow_cors else None
+        self._send_json({"benefits": benefits_snapshot}, headers=response_headers)
 
     def do_POST(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
         if self.path not in {"/", "/events"}:
@@ -352,10 +365,14 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"consolidated": consolidated_snapshot})
             return
 
+        if self.path == "/crm/benefits":
+            LOGGER.info("GET /crm/benefits requested. Returning loyalty benefits with CORS headers.")
+            self._send_benefits(allow_cors=True)
+            return
+
         if self.path == "/benefits":
             LOGGER.info("GET /benefits requested. Returning loyalty benefits.")
-            benefits_snapshot = get_benefits_snapshot()
-            self._send_json({"benefits": benefits_snapshot})
+            self._send_benefits()
             return
 
         if self.path == "/debug/memory":

@@ -134,21 +134,6 @@ class MyHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_error(500, f"Server error (GET /get_data): {e}")
             return
 
-        if self.path == '/crm/benefits':
-            try:
-                benefits_url = f"{CRM_URL.rstrip('/')}/benefits"
-                response = requests.get(benefits_url, timeout=5)
-                response.raise_for_status()
-                data = response.json()
-
-                self.send_response(200)
-                self.send_header('Content-type', 'application/json')
-                self.end_headers()
-                self.wfile.write(json.dumps(data).encode('utf-8'))
-            except Exception as e:
-                self.send_error(502, f"Server error (GET /crm/benefits): {e}")
-            return
-
         return http.server.SimpleHTTPRequestHandler.do_GET(self)
 
     def do_POST(self):

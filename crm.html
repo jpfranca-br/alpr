@@ -124,7 +124,8 @@
   </table>
 
   <script>
-    const API_URL = "/crm/benefits";
+    const CRM_API_PORT = 10000;
+    const API_URL = `${window.location.protocol}//${window.location.hostname}:${CRM_API_PORT}/crm/benefits`;
     const REFRESH_INTERVAL_MS = 5000;
 
     const bodyElement = document.getElementById("benefits-body");
