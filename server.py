@@ -169,7 +169,18 @@ class MyHandler(http.server.SimpleHTTPRequestHandler):
 
         self.send_error(404, "Not Found")
 
+
+class ReusableTCPServer(socketserver.TCPServer):
+    allow_reuse_address = True
+
+
 # --- Start the Server ---
-with socketserver.TCPServer(("", PORT), MyHandler) as httpd:
+httpd = ReusableTCPServer(("", PORT), MyHandler)
+try:
     print(f"✅ Server started at http://localhost:{PORT}")
     httpd.serve_forever()
+except KeyboardInterrupt:
+    print("\n⚠️  Server shutdown requested by user. Closing...")
+finally:
+    httpd.shutdown()
+    httpd.server_close()
