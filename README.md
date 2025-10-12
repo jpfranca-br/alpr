@@ -30,7 +30,10 @@ Follow the commands below to clone the repository, create your environment file,
 ```bash
 git clone https://github.com/jpfranca-br/alpr.git
 cd alpr
-sudo nano .env
+
+# Create a .env file and add your Plate Recognizer token
+printf "PLATEREC_TOKEN=your_api_token_here\n" > .env  # replace the value with your actual token or edit manually
+
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -58,25 +61,9 @@ pip install -r requirements.txt
   - `requests`
   - `Pillow`
 
-### Using `pip` inside a virtual environment
-
-Creating an isolated Python environment keeps dependencies scoped to this project. The steps below work on macOS/Linux; replace the activation command for Windows when noted.
-
-```bash
-python3 -m venv .venv          # create the virtual environment (choose any folder name)
-source .venv/bin/activate      # activate it (use `.venv\Scripts\activate` on Windows PowerShell)
-pip install --upgrade pip      # optional but recommended
-pip install requests Pillow
-```
-
-If you later add packages, run `pip install <package>` while the environment is active so that `pip` records them inside `.venv`. When you finish working, deactivate the environment with `deactivate` (or close the shell) and reactivate it when needed.
-
 ### Running the Application
 
-1. Export your Plate Recognizer token so the backend can authenticate with the API:
-   ```bash
-   export PLATEREC_TOKEN="your_api_token_here"
-   ```
+1. Load the environment variables you saved in `.env` (for example, `set -a; source .env; set +a`).
 
 2. Start the bundled HTTP server (serves both the API endpoints and the static assets on port `9999`):
    ```bash
