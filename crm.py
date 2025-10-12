@@ -16,6 +16,7 @@ Processing rules:
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +28,17 @@ PORT = 10000
 # In-memory list of visit records: [{"plate": str, "visit_date": str}, ...]
 VISITS: List[Dict[str, str]] = []
 VISITS_LOCK = threading.Lock()
+
+
+logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+LOGGER = logging.getLogger(__name__)
+
+
+def get_visits_snapshot() -> List[Dict[str, str]]:
+    """Return a thread-safe copy of the in-memory visits."""
+
+    with VISITS_LOCK:
+        return [dict(entry) for entry in VISITS]
 
 
 def _current_timestamp(fallback: Optional[str]) -> str:
@@ -49,13 +61,25 @@ def _process_car(
     car was ignored (e.g., no candidate met the score threshold).
     """
 
+    LOGGER.info("Car %s received candidates: %s", car_index, candidates)
+
     valid_candidates = [
         candidate
         for candidate in candidates
         if candidate.get("plate") and candidate.get("score", 0) >= SCORE_THRESHOLD
     ]
 
+    LOGGER.info(
+        "Car %s valid candidates above threshold: %s",
+        car_index,
+        valid_candidates,
+    )
+
     if not valid_candidates:
+        LOGGER.info(
+            "Car %s ignored because no candidates met the score threshold.",
+            car_index,
+        )
         return {
             "car_index": car_index,
             "action": "ignored",
@@ -69,6 +93,12 @@ def _process_car(
     )
 
     if existing_plate:
+        LOGGER.info(
+            "Car %s matched existing plate %s. Recording visit for %s.",
+            car_index,
+            existing_plate,
+            visit_date,
+        )
         VISITS.append({"plate": existing_plate, "visit_date": visit_date})
         return {
             "car_index": car_index,
@@ -79,6 +109,12 @@ def _process_car(
     # No known plate; create a new entry using the highest scoring candidate.
     best_candidate = max(valid_candidates, key=lambda candidate: candidate["score"])
     plate = best_candidate["plate"]
+    LOGGER.info(
+        "Car %s adding new plate %s with score %.3f.",
+        car_index,
+        plate,
+        best_candidate["score"],
+    )
     VISITS.append({"plate": plate, "visit_date": visit_date})
     known_plates.add(plate)
     return {
@@ -92,6 +128,7 @@ def _process_car(
 def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Process the JSON payload and update the in-memory database."""
 
+    LOGGER.info("Received payload: %s", payload)
     results = payload.get("results", [])
     visit_date = _current_timestamp(payload.get("timestamp"))
 
@@ -100,6 +137,7 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
         known_plates = {entry["plate"] for entry in VISITS}
 
         for index, car in enumerate(results):
+            LOGGER.info("Processing car %s with data: %s", index, car)
             summary = _process_car(
                 car_index=index,
                 candidates=car.get("candidates", []),
@@ -109,7 +147,12 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
             if summary:
                 summaries.append(summary)
 
-        total_entries = len(VISITS)
+        visits_snapshot = list(VISITS)
+        total_entries = len(visits_snapshot)
+
+    LOGGER.info(
+        "In-memory database after processing payload: %s", visits_snapshot
+    )
 
     recorded_visits = sum(1 for summary in summaries if "plate" in summary)
     return {
@@ -137,6 +180,7 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             self.send_error(404, "Endpoint not found")
             return
 
+        LOGGER.info("POST %s request received.", self.path)
         content_length = self.headers.get("Content-Length")
         if content_length is None:
             self.send_error(411, "Content-Length header required")
@@ -160,13 +204,24 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
             return
 
         response_payload = process_payload(payload)
+        LOGGER.info("POST %s response summary: %s", self.path, response_payload)
         self._send_json(response_payload, status_code=200)
 
     def do_GET(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
         if self.path == "/visits":
-            with VISITS_LOCK:
-                visits_snapshot = list(VISITS)
+            LOGGER.info("GET /visits requested. Returning current in-memory state.")
+            visits_snapshot = get_visits_snapshot()
             self._send_json({"visits": visits_snapshot})
+            return
+
+        if self.path == "/debug/memory":
+            LOGGER.info("GET /debug/memory requested. Returning debug snapshot.")
+            visits_snapshot = get_visits_snapshot()
+            response = {
+                "total_entries": len(visits_snapshot),
+                "visits": visits_snapshot,
+            }
+            self._send_json(response)
             return
 
         self.send_error(404, "Endpoint not found")
