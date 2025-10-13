@@ -40,19 +40,22 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 
 ### Installation
 
-Follow the commands below to clone the repository, create your environment file, and install the Python dependencies:
+Clone the repository and run the automated setup script (requires `sudo` and an `apt`-based Linux distribution):
 
 ```bash
 git clone https://github.com/jpfranca-br/alpr.git
 cd alpr
-
-# Create a .env file and add your Plate Recognizer token
-printf "PLATEREC_TOKEN=your_api_token_here\n" > .env  # replace the value with your actual token or edit manually
-
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+sudo ./setup.sh
 ```
+
+The script will:
+
+1. Install the required system packages (`python3`, `python3-venv`, `python3-pip`, and `nano`) using `apt` when they are missing.
+2. Create a Python virtual environment in `.venv/` and install the dependencies from `requirements.txt`.
+3. Prompt you to edit `.env` in `nano` so you can provide your `PLATEREC_TOKEN` (and any optional variables).
+4. Register and start the `capture`, `alpr`, and `crm` services with `systemd` so the demo runs automatically on boot.
+
+You can re-run the script at any time to recreate services or update dependencies; it is safe to execute multiple times.
 
 ### Project Structure
 
@@ -146,23 +149,17 @@ Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server
 
 ### Installing systemd services
 
-To install long-running services on a Linux host with `systemd`, run the helper script as root:
+`setup.sh` takes care of service installation automatically, but you can also control the behavior with environment variables:
 
 ```bash
-sudo ./setup_systemd_services.sh
+sudo SERVICE_USER=deploy PYTHON_BIN=/opt/alpr-venv/bin/python ENV_FILE=/etc/alpr.env ./setup.sh
 ```
 
-By default the script reuses the repository's Python virtual environment when one is present. It checks for
-`./.venv/bin/python` and `./venv/bin/python` before falling back to the system `python3`, so make sure you create
-your virtual environment with one of those conventional names. You can also override the interpreter explicitly when
-invoking the script:
+- `SERVICE_USER` – Unix user that will run the services (defaults to the invoking `sudo` user).
+- `PYTHON_BIN` – Custom Python interpreter to use for the services. When omitted the script manages `.venv/bin/python` for you.
+- `ENV_FILE` – Path to the environment file loaded by the services (defaults to `<repo>/.env`).
 
-```bash
-sudo PYTHON_BIN=/path/to/custom/env/bin/python ./setup_systemd_services.sh
-```
-
-The script writes and enables `alpr.service` and `crm.service`, applying the same repository paths and `.env` file that
-you used during setup.
+Running the script rewrites and enables the `capture.service`, `alpr.service`, and `crm.service` units using the values above and reloads `systemd` so changes take effect immediately.
 
 ### CRM benefit logic
 
