@@ -162,6 +162,7 @@ def _send_telegram_notification(plate: str, benefit: str) -> None:
         return
 
     message = (
+        f"POSTO MDT\n"
         f"🚗 {plate}\n"
         f"{benefit}"
     )
