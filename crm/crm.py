@@ -1,7 +1,7 @@
 """CRM server for handling license plate visits.
 
 This module exposes an HTTP server that listens on port 10000 and accepts
-JSON payloads produced by ``server.py``. Each payload contains a list of car
+JSON payloads produced by ``alpr.py``. Each payload contains a list of car
 recognition results along with their candidate license plates. The CRM server
 persists visits in a lightweight SQLite database with the schema
 ``{"plate": str, "visit_date": str}``.
@@ -296,7 +296,7 @@ def process_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     LOGGER.info("Received payload: %s", payload)
 
-    # ``server.py`` forwards the response from the ALPR service, but depending on
+    # ``alpr.py`` forwards the response from the ALPR service, but depending on
     # the deployment the service may wrap the results one level deeper (under an
     # ``api_response`` key). Support both shapes so we keep recording visits even
     # if the structure changes slightly.
