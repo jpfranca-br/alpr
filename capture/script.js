@@ -34,9 +34,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderApiResponse(data) {
         if (!imageDisplay || !jsonOutput) return;
-        imageDisplay.src = data.image_url;
-        imageDisplay.alt = `Imagem processada: ${data.image_url}`;
-        jsonOutput.textContent = JSON.stringify(data.api_response, null, 2);
+        const imageSource = data.image_base64 ?? '';
+        imageDisplay.src = imageSource;
+        imageDisplay.alt = imageSource ? 'Imagem processada' : 'Imagem indisponível';
+        if (data.api_response) {
+            jsonOutput.textContent = JSON.stringify(data.api_response, null, 2);
+        } else {
+            jsonOutput.textContent = JSON.stringify(data, null, 2);
+        }
     }
 
     function displayError(prefix, error) {
@@ -47,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function submitFormData(formData) {
-        const response = await fetch('/process', {
+        const response = await fetch('/api/process', {
             method: 'POST',
             body: formData
         });
@@ -77,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sortButton.addEventListener('click', async () => {
             try {
                 beginProcessing('Processando imagem no servidor...');
-                const response = await fetch('/get_data');
+                const response = await fetch('/api/random');
                 if (!response.ok) {
                     const errorText = await response.text();
                     throw new Error(`HTTP error! Status: ${response.status}\n${errorText}`);

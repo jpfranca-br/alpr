@@ -34,7 +34,7 @@ Type=simple
 User=${ALPR_USER}
 WorkingDirectory=${REPO_DIR}
 EnvironmentFile=-${ALPR_ENV_FILE}
-ExecStart=${PYTHON_BIN} ${REPO_DIR}/alpr.py
+ExecStart=${PYTHON_BIN} ${REPO_DIR}/alpr/alpr.py
 Restart=on-failure
 RestartSec=5
 
