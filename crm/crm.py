@@ -132,19 +132,25 @@ def _determine_benefit(number_of_visits: int) -> str:
     if number_of_visits <= 0:
         return "Sem visitas registradas"
     if number_of_visits == 1:
-        return "Primeiro abastecimento! Explique ao cliente o programa de fidelidade"
-    if 1 < number_of_visits <= 3:
-        return "Cliente nível 1. Café espresso gratuito na loja de conveniência"
-    if 3 < number_of_visits <= 10:
         return (
-            "Cliente nível 2. Café espresso e pão de queijo gratuitos na loja de "
-            "conveniência"
+          "Cliente nível 1 - primeiro abastecimento! Encante o cliente"
+          "Explique o programa de fidelidade e ofereça um café espresso"
+        )
+    if 1 < number_of_visits <= 2:
+        return (
+          "Cliente nível 2 - segunda visita! Café espresso gratuito"
+          "Relembre ao cliente que ele ganha vantagens vindo no posto"
+          "MDT"
+        )
+    if 3 < number_of_visits <= 5:
+        return (
+          "Cliente nível 3 (3 a 5 visitas). Café espresso e pão"
+          "de queijo gratuitos. Obrigado por nos prestigiar"
         )
     return (
-        "Cliente nível 3. Desconto de 15 centavos por litro aplicado na bomba. "
-        "Café espresso e pão de queijo gratuitos na loja de conveniência"
+        "Cliente nível 4 - fidelizado. Desconto de 15 cents por litro"
+        "já foi aplicado na bomba. Capuccino e pão na chapa gratuitos"
     )
-
 
 def _send_telegram_notification(plate: str, benefit: str) -> None:
     """Send a Telegram notification announcing a benefit update."""
