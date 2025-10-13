@@ -13,7 +13,7 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 - 📸 **Camera capture** – stream live from supported cameras, switch lenses, toggle the torch, and snap frames to simulate drive-through lanes.
 - 🖼️ **Annotated preview** – share the excitement of bounding boxes and JSON payloads rendered side-by-side for transparent results.
 
-### CRM Companion Spotlight (crm.html + crm.py)
+### CRM Companion Spotlight (`crm/index.html` + `crm/crm.py`)
 
 - 📈 **Visit tracking** – celebrate repeat visitors by logging every sighting and surfacing their journey.
 - 🎁 **Benefit tiering** – turn plate detections into loyalty tiers and talk through value-packed reward ladders (see [CRM benefit logic](#crm-benefit-logic)).
@@ -24,8 +24,8 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 ### index.html interface
 <img width="800" alt="index.html interface" src="https://github.com/user-attachments/assets/55529328-6899-4a0e-b807-d483d508b94a" />
 
-### crm.html interface
-<img width="800" alt="crm.html interface" src="https://github.com/user-attachments/assets/6fdaa6bd-6893-455b-a341-c51dcb1a325b" />
+### crm/index.html interface
+<img width="800" alt="crm/index.html interface" src="https://github.com/user-attachments/assets/6fdaa6bd-6893-455b-a341-c51dcb1a325b" />
 
 ### telegram messages
 <img width="424" height="514" alt="image" src="https://github.com/user-attachments/assets/0494ed34-a7f9-4b2a-a972-f3d87a769f5d" />
@@ -61,11 +61,12 @@ pip install -r requirements.txt
 ├── images/          # Sample images used for the random picker feature
 ├── output/          # Generated annotated images (created at runtime)
 ├── index.html       # Main front-end markup (random/upload/camera workflows)
-├── crm.html         # CRM benefits dashboard (static page)
 ├── style.css        # Layout and camera modal styling
 ├── script.js        # Browser logic (fetch, upload, magnifier, camera helpers)
 ├── server.py        # Simple HTTP server + Plate Recognizer integration
-└── crm.py           # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
+└── crm/
+    ├── index.html   # CRM benefits dashboard (static page)
+    └── crm.py       # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
 ```
 
 ### Requirements
@@ -93,13 +94,13 @@ If you want to explore the CRM workflow locally:
 
 1. Start the CRM server in a separate terminal:
    ```bash
-   python crm.py
+   python crm/crm.py
    ```
-   It listens on `http://localhost:10000`, automatically creates `crm.db` in the repository root, and can optionally send Telegram updates when loyalty tiers change.
+   It listens on `http://localhost:10000`, automatically creates `crm/crm.db`, and can optionally send Telegram updates when loyalty tiers change.
 2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
-3. Visit `http://localhost:10000/crm.html` (served directly by `crm.py`) or open the file from any other static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
+3. Visit `http://localhost:10000/` (served directly by `crm/crm.py`) or open `crm/index.html` from any other static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
 
-   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm.py`) is the single source of truth for loyalty data, serves `crm.html` at `/` and `/crm.html`, and the dashboard talks to it directly.
+   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm/crm.py`) is the single source of truth for loyalty data, serves the dashboard at `/`, `/index.html`, and `/crm.html`, and the page talks to it directly.
 
 ### Testing the API with `curl`
 
@@ -138,24 +139,24 @@ The CRM server applies a loyalty program whenever it receives recognition result
    - 4–10 visits → Free espresso + pão de queijo.
    - 11+ visits → Pump discount + espresso + pão de queijo.
 
-You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
+You can inspect the raw data via the auxiliary endpoints exposed by `crm/crm.py`:
 
 - `GET /visits` – chronological list of visit entries.
 - `GET /consolidated` – aggregated totals per plate.
-- `GET /crm/benefits` – same consolidated data plus the loyalty tier (with permissive CORS, used by `crm.html`).
+- `GET /crm/benefits` – same consolidated data plus the loyalty tier (with permissive CORS, used by `crm/index.html`).
 - `GET /benefits` – benefits endpoint without CORS headers (useful for same-origin clients).
 - `GET /debug/memory` – lightweight diagnostic snapshot of the in-memory visit cache.
 
 ### Environment variables
 
 - `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `server.py`. Without it the HTTP server refuses to start.
-- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm.py`.
-- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm.py` if needed.
+- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm/crm.py`.
+- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm/crm.py` if needed.
 
 ### Accessible web components
 
 - `index.html` – main ALPR workflow. Provides random image selection, file upload, camera capture, and displays the annotated result alongside the raw JSON returned by the API.
-- `crm.html` – CRM loyalty dashboard. Periodically polls the CRM server's `/crm/benefits` endpoint (configurable through `window.CRM_BASE_URL` or a `crm-base-url` meta tag) and renders the table of plates, last visit dates, and earned perks.
+- `crm/index.html` – CRM loyalty dashboard. Periodically polls the CRM server's `/crm/benefits` endpoint (configurable through `window.CRM_BASE_URL` or a `crm-base-url` meta tag) and renders the table of plates, last visit dates, and earned perks.
 
 ### Component interaction diagram
 
@@ -167,9 +168,9 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
        │                                              │
        │                                              │ calls Plate Recognizer API
        ▼                                              ▼
-┌─────────────┐         Webhook JSON           ┌────────────────────┐
-│  crm.html   │ ◀──────────────────────────────│  crm.py (CRM server)│
-└─────────────┘ ── fetch /crm/benefits ──────▶ └────────┬───────────┘
+┌──────────────────┐         Webhook JSON           ┌───────────────────────────┐
+│  crm/index.html  │ ◀──────────────────────────────│  crm/crm.py (CRM server)  │
+└──────────────────┘ ── fetch /crm/benefits ──────▶ └──────────────┬────────────┘
                                                       stores
                                                       ▼
                                                ┌──────────────┐

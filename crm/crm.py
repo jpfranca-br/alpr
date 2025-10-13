@@ -32,7 +32,8 @@ import requests
 SCORE_THRESHOLD = 0.7
 PORT = 10000
 
-CRM_HTML_PATH = Path(__file__).with_name("crm.html")
+# Path to the static dashboard served by the CRM microservice.
+CRM_HTML_PATH = Path(__file__).with_name("index.html")
 
 # SQLite database storing visit records.
 DB_PATH = Path(__file__).with_name("crm.db")
@@ -433,7 +434,7 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
         self._send_json(response_payload, status_code=200)
 
     def do_GET(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
-        if self.path in {"/", "/crm.html"}:
+        if self.path in {"/", "/index.html", "/crm.html"}:
             LOGGER.info("GET %s requested. Serving CRM dashboard HTML.", self.path)
             self._send_file(CRM_HTML_PATH, content_type="text/html; charset=utf-8")
             return
