@@ -124,7 +124,24 @@
   </table>
 
   <script>
-    const API_URL = `http://localhost:9999/crm/benefits`;
+    function deriveDefaultCrmBaseUrl() {
+      const { protocol, hostname, port } = window.location;
+      if (!protocol || !hostname) {
+        return "http://localhost:10000";
+      }
+
+      if (port === "10000") {
+        return `${protocol}//${hostname}${port ? `:${port}` : ""}`;
+      }
+
+      return `${protocol}//${hostname}:10000`;
+    }
+
+    const CRM_BASE_URL =
+      window.CRM_BASE_URL ||
+      document.querySelector('meta[name="crm-base-url"]')?.content ||
+      deriveDefaultCrmBaseUrl();
+    const API_URL = `${CRM_BASE_URL.replace(/\/$/, '')}/crm/benefits`;
     const REFRESH_INTERVAL_MS = 15000;
 
     const bodyElement = document.getElementById("benefits-body");

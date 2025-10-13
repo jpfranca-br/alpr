@@ -97,7 +97,9 @@ If you want to explore the CRM workflow locally:
    ```
    It listens on `http://localhost:10000`, automatically creates `crm.db` in the repository root, and can optionally send Telegram updates when loyalty tiers change.
 2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
-3. Visit `http://localhost:9999/crm.html` (served by `server.py`) to view the benefits dashboard pulling data from `/crm/benefits`. The static dashboard points to the hosted demo API by default—update `API_URL` inside `crm.html` if you prefer your local CRM server.
+3. Visit `http://localhost:9999/crm.html` (served by `server.py`) or open the file from any static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
+
+   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm.py`) is the single source of truth for loyalty data, and the dashboard talks to it directly.
 
 ### Testing the API with `curl`
 
@@ -153,7 +155,7 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
 ### Accessible web components
 
 - `index.html` – main ALPR workflow. Provides random image selection, file upload, camera capture, and displays the annotated result alongside the raw JSON returned by the API.
-- `crm.html` – CRM loyalty dashboard. Periodically polls the `/crm/benefits` endpoint (defaulting to the hosted sample API) and renders the table of plates, last visit dates, and earned perks.
+- `crm.html` – CRM loyalty dashboard. Periodically polls the CRM server's `/crm/benefits` endpoint (configurable through `window.CRM_BASE_URL` or a `crm-base-url` meta tag) and renders the table of plates, last visit dates, and earned perks.
 
 ### Component interaction diagram
 
@@ -163,11 +165,11 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm.py`:
 └──────┬──────┘        Annotated response        │  (backend) │
        │ ◀────────────────────────────────────── └────┬──────┘
        │                                              │
-       │ fetch /crm/benefits                          │ calls Plate Recognizer API
+       │                                              │ calls Plate Recognizer API
        ▼                                              ▼
 ┌─────────────┐         Webhook JSON           ┌────────────────────┐
 │  crm.html   │ ◀──────────────────────────────│  crm.py (CRM server)│
-└─────────────┘ ───── benefits snapshot ─────▶ └────────┬───────────┘
+└─────────────┘ ── fetch /crm/benefits ──────▶ └────────┬───────────┘
                                                       stores
                                                       ▼
                                                ┌──────────────┐
