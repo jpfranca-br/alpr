@@ -124,7 +124,11 @@
   </table>
 
   <script>
-    const API_URL = `http://localhost:9999/crm/benefits`;
+    const CRM_BASE_URL =
+      window.CRM_BASE_URL ||
+      document.querySelector('meta[name="crm-base-url"]')?.content ||
+      'http://localhost:10000';
+    const API_URL = `${CRM_BASE_URL.replace(/\/$/, '')}/crm/benefits`;
     const REFRESH_INTERVAL_MS = 15000;
 
     const bodyElement = document.getElementById("benefits-body");
