@@ -21,13 +21,13 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 
 > **Note:** You must provide a valid `PLATEREC_TOKEN` environment variable for the backend to communicate with the Plate Recognizer service.
 
-### index.html interface
+### capture interface
 <img width="800" alt="index.html interface" src="https://github.com/user-attachments/assets/55529328-6899-4a0e-b807-d483d508b94a" />
 
-### crm/index.html interface
+### crm interface
 <img width="800" alt="crm/index.html interface" src="https://github.com/user-attachments/assets/6fdaa6bd-6893-455b-a341-c51dcb1a325b" />
 
-### telegram messages
+### telegram notifications
 <img width="424" height="514" alt="image" src="https://github.com/user-attachments/assets/0494ed34-a7f9-4b2a-a972-f3d87a769f5d" />
 
 ## Technical Reference
