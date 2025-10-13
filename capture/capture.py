@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import socketserver
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler
