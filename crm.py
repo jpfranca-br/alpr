@@ -32,6 +32,8 @@ import requests
 SCORE_THRESHOLD = 0.7
 PORT = 10000
 
+CRM_HTML_PATH = Path(__file__).with_name("crm.html")
+
 # SQLite database storing visit records.
 DB_PATH = Path(__file__).with_name("crm.db")
 DB_CONNECTION = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -380,6 +382,19 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(response)
 
+    def _send_file(self, path: Path, *, content_type: str) -> None:
+        try:
+            body = path.read_bytes()
+        except FileNotFoundError:
+            self.send_error(404, "File not found")
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _send_benefits(self, *, allow_cors: bool = False) -> None:
         benefits_snapshot = get_benefits_snapshot()
         response_headers = {"Access-Control-Allow-Origin": "*"} if allow_cors else None
@@ -418,6 +433,11 @@ class CRMRequestHandler(BaseHTTPRequestHandler):
         self._send_json(response_payload, status_code=200)
 
     def do_GET(self) -> None:  # noqa: N802 - required by BaseHTTPRequestHandler
+        if self.path in {"/", "/crm.html"}:
+            LOGGER.info("GET %s requested. Serving CRM dashboard HTML.", self.path)
+            self._send_file(CRM_HTML_PATH, content_type="text/html; charset=utf-8")
+            return
+
         if self.path == "/visits":
             LOGGER.info("GET /visits requested. Returning current in-memory state.")
             visits_snapshot = get_visits_snapshot()
