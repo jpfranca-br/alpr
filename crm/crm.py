@@ -133,21 +133,21 @@ def _determine_benefit(number_of_visits: int) -> str:
         return "Sem visitas registradas"
     if number_of_visits == 1:
         return (
-          "Primeira visita! Encante o cliente."
+          "Primeira visita! Encante o cliente. "
           "Entregue o folder do programa de fidelidade com um bombom."
         )
     if 1 < number_of_visits <= 2:
         return (
-          "Segunda visita! Café espresso gratuito."
+          "Segunda visita! Café espresso gratuito. "
           "Relembre ao cliente que ele ganha vantagens no posto MDT."
         )
     if 3 < number_of_visits <= 5:
         return (
-          "3 a 5 visitas - café espresso e pão de queijo gratuitos."
+          "3 a 5 visitas - café espresso e pão de queijo gratuitos. "
           "Obrigado por nos prestigiar."
         )
     return (
-        "Mais de 5 visitas. Fidelizado. Desconto de 15 cents por litro"
+        "Mais de 5 visitas. Fidelizado. Desconto de 15 cents por litro "
         "já foi aplicado na bomba. Capuccino e pão na chapa gratuitos."
     )
 
