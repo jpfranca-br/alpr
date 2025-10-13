@@ -63,7 +63,7 @@ pip install -r requirements.txt
 ├── index.html       # Main front-end markup (random/upload/camera workflows)
 ├── style.css        # Layout and camera modal styling
 ├── script.js        # Browser logic (fetch, upload, magnifier, camera helpers)
-├── server.py        # Simple HTTP server + Plate Recognizer integration
+├── alpr.py          # Simple HTTP server + Plate Recognizer integration
 └── crm/
     ├── index.html   # CRM benefits dashboard (static page)
     └── crm.py       # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
@@ -83,7 +83,7 @@ pip install -r requirements.txt
 
 2. Start the bundled HTTP server (serves both the API endpoints and the static assets on port `9999`):
    ```bash
-   python server.py
+   python alpr.py
    ```
 
 3. Open `http://localhost:9999` in your browser and load `index.html`. All fetch requests are relative to the same origin, so no additional proxying or second server is required. The camera modal will request permission the first time you use it.
@@ -97,14 +97,14 @@ If you want to explore the CRM workflow locally:
    python crm/crm.py
    ```
    It listens on `http://localhost:10000`, automatically creates `crm/crm.db`, and can optionally send Telegram updates when loyalty tiers change.
-2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
+2. Keep `alpr.py` running so it can forward webhook notifications to the CRM after each recognition.
 3. Visit `http://localhost:10000/` (served directly by `crm/crm.py`) or open `crm/index.html` from any other static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
 
-   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm/crm.py`) is the single source of truth for loyalty data, serves the dashboard at `/`, `/index.html`, and `/crm.html`, and the page talks to it directly.
+   > `alpr.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm/crm.py`) is the single source of truth for loyalty data, serves the dashboard at `/`, `/index.html`, and `/crm.html`, and the page talks to it directly.
 
 ### Testing the API with `curl`
 
-Once `server.py` is running locally on port `9999`, you can exercise both endpoints straight from the command line:
+Once `alpr.py` is running locally on port `9999`, you can exercise both endpoints straight from the command line:
 
 1. **Process a random (aleatory) sample image** – the backend will pick any file under `images/` and return the annotated response from Plate Recognizer. This is useful to ensure the end-to-end integration works without providing your own image.
 
@@ -128,7 +128,7 @@ Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server
 
 ### CRM benefit logic
 
-The CRM server applies a loyalty program whenever it receives recognition results from `server.py`:
+The CRM server applies a loyalty program whenever it receives recognition results from `alpr.py`:
 
 1. Ignore candidate plates whose confidence score is below **0.7**.
 2. If any remaining candidate already exists in the SQLite database, append a new visit record for that plate using the provided timestamp (or current UTC time).
@@ -149,9 +149,9 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm/crm.py`
 
 ### Environment variables
 
-- `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `server.py`. Without it the HTTP server refuses to start.
+- `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `alpr.py`. Without it the HTTP server refuses to start.
 - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm/crm.py`.
-- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `server.py` or `crm/crm.py` if needed.
+- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `alpr.py` or `crm/crm.py` if needed.
 
 ### Accessible web components
 
@@ -162,7 +162,7 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm/crm.py`
 
 ```
 ┌─────────────┐        /get_data, /process        ┌────────────┐
-│  index.html │ ───────────────────────────────▶ │  server.py │
+│  index.html │ ───────────────────────────────▶ │  alpr.py │
 └──────┬──────┘        Annotated response        │  (backend) │
        │ ◀────────────────────────────────────── └────┬──────┘
        │                                              │
@@ -200,8 +200,8 @@ You can inspect the raw data via the auxiliary endpoints exposed by `crm/crm.py`
 
 ### Troubleshooting
 
-- **`RuntimeError: Missing environment variable PLATEREC_TOKEN`** – Ensure the token is exported before starting `server.py`.
-- **Font warning** – Install a truetype font (e.g., DejaVu Sans) or update the `font_paths` list in `server.py` so Pillow can render overlay text cleanly.
+- **`RuntimeError: Missing environment variable PLATEREC_TOKEN`** – Ensure the token is exported before starting `alpr.py`.
+- **Font warning** – Install a truetype font (e.g., DejaVu Sans) or update the `font_paths` list in `alpr.py` so Pillow can render overlay text cleanly.
 - **CORS issues** – When serving the frontend from a different origin, configure CORS headers or proxy the API endpoints so the browser can reach them without cross-origin errors.
 
 ### License
