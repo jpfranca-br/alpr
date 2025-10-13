@@ -141,7 +141,7 @@ def _determine_benefit(number_of_visits: int) -> str:
           "Segunda visita! Café espresso gratuito. "
           "Relembre ao cliente que ele ganha vantagens no posto MDT."
         )
-    if 3 < number_of_visits <= 5:
+    if 2 < number_of_visits <= 5:
         return (
           "3 a 5 visitas - café espresso e pão de queijo gratuitos. "
           "Obrigado por nos prestigiar."
