@@ -9,6 +9,8 @@ import time
 import cgi
 from PIL import Image, ImageDraw, ImageFont
 import os
+from dotenv import load_dotenv
+load_dotenv()
 
 # --- Configuration ---
 PORT = 9999
