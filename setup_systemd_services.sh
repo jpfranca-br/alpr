@@ -7,7 +7,18 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 REPO_DIR="${REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
-PYTHON_BIN="${PYTHON_BIN:-/usr/bin/env python3}"
+
+if [[ -z "${PYTHON_BIN:-}" ]]; then
+  if [[ -x "${REPO_DIR}/.venv/bin/python" ]]; then
+    PYTHON_BIN="${REPO_DIR}/.venv/bin/python"
+  elif [[ -x "${REPO_DIR}/venv/bin/python" ]]; then
+    PYTHON_BIN="${REPO_DIR}/venv/bin/python"
+  elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python3)"
+  else
+    PYTHON_BIN="/usr/bin/env python3"
+  fi
+fi
 ALPR_USER="${ALPR_USER:-${SUDO_USER:-$(whoami)}}"
 CRM_USER="${CRM_USER:-$ALPR_USER}"
 ALPR_ENV_FILE="${ALPR_ENV_FILE:-$REPO_DIR/.env}"

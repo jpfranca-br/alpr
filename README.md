@@ -126,6 +126,26 @@ Once `alpr.py` is running locally on port `9999`, you can exercise both endpoint
 
 Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server refuses to start.
 
+### Installing systemd services
+
+To install long-running services on a Linux host with `systemd`, run the helper script as root:
+
+```bash
+sudo ./setup_systemd_services.sh
+```
+
+By default the script reuses the repository's Python virtual environment when one is present. It checks for
+`./.venv/bin/python` and `./venv/bin/python` before falling back to the system `python3`, so make sure you create
+your virtual environment with one of those conventional names. You can also override the interpreter explicitly when
+invoking the script:
+
+```bash
+sudo PYTHON_BIN=/path/to/custom/env/bin/python ./setup_systemd_services.sh
+```
+
+The script writes and enables `alpr.service` and `crm.service`, applying the same repository paths and `.env` file that
+you used during setup.
+
 ### CRM benefit logic
 
 The CRM server applies a loyalty program whenever it receives recognition results from `alpr.py`:
