@@ -97,9 +97,9 @@ If you want to explore the CRM workflow locally:
    ```
    It listens on `http://localhost:10000`, automatically creates `crm.db` in the repository root, and can optionally send Telegram updates when loyalty tiers change.
 2. Keep `server.py` running so it can forward webhook notifications to the CRM after each recognition.
-3. Visit `http://localhost:9999/crm.html` (served by `server.py`) or open the file from any static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally.
+3. Visit `http://localhost:10000/crm.html` (served directly by `crm.py`) or open the file from any other static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
 
-   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm.py`) is the single source of truth for loyalty data, and the dashboard talks to it directly.
+   > `server.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm.py`) is the single source of truth for loyalty data, serves `crm.html` at `/` and `/crm.html`, and the dashboard talks to it directly.
 
 ### Testing the API with `curl`
 
