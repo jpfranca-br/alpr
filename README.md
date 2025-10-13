@@ -1,4 +1,4 @@
-# ALPR Demo Application
+# MDT - Proof of Concept for ALPR + CRM
 
 This project is the practical implementation of the capstone project for my Master in Digital Transformation program at PUC-Rio.
 
@@ -135,15 +135,15 @@ If you want to interact with the capture service instead (port `9998`), make sur
    curl http://localhost:9998/api/random
    ```
 
-3. **Upload your own photo through the capture service** – mirrors the browser workflow while keeping the file system private.
+3. **Upload your own photo and log it with the CRM service** – mirrors the browser workflow while keeping the file system private, then hands the payload to the CRM integration listening on port `9999`.
 
    ```bash
    curl -X POST \
      -F "image=@/path/to/local.jpg" \
-     http://localhost:9998/api/process
+     http://localhost:9999/api/process
    ```
 
-   The JSON shape matches the direct backend call (`image_base64` + `api_response`).
+   The JSON shape matches the direct backend call (`image_base64` + `api_response`) and, because it targets the CRM service, the visit is registered immediately.
 
 Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server refuses to start.
 
