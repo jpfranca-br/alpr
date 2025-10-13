@@ -30,12 +30,6 @@ The ALPR Demo Application is a turnkey showcase for Automatic License Plate Reco
 ### telegram messages
 <img width="424" height="514" alt="image" src="https://github.com/user-attachments/assets/0494ed34-a7f9-4b2a-a972-f3d87a769f5d" />
 
-
-
-
-
-
-
 ## Technical Reference
 
 ### Installation
@@ -52,7 +46,7 @@ The script will:
 
 1. Install the required system packages (`python3`, `python3-venv`, `python3-pip`, and `nano`) using `apt` when they are missing.
 2. Create a Python virtual environment in `.venv/` and install the dependencies from `requirements.txt`.
-3. Prompt you to edit `.env` in `nano` so you can provide your `PLATEREC_TOKEN` (and any optional variables).
+3. Prompt you to edit `.env` so you can provide your `PLATEREC_TOKEN` (and any optional variables). The services automatically load this file through `EnvironmentFile` and do **not** require manual exporting of variables.
 4. Register and start the `capture`, `alpr`, and `crm` services with `systemd` so the demo runs automatically on boot.
 
 You can re-run the script at any time to recreate services or update dependencies; it is safe to execute multiple times.
@@ -72,50 +66,48 @@ You can re-run the script at any time to recreate services or update dependencie
 │   └── output/      # Generated annotated images (created at runtime)
 └── crm/
     ├── index.html   # CRM benefits dashboard (static page)
-    └── crm.py       # Optional CRM webhook receiver + SQLite persistence + Telegram alerts
+    └── crm.py       # CRM webhook receiver + SQLite persistence + Telegram alerts
 ```
 
 ### Requirements
 
 - Python 3.9+
 - A valid Plate Recognizer API token (set through the `PLATEREC_TOKEN` environment variable)
-- Recommended Python packages (install via `pip`):
+- Recommended Python packages (installed automatically by the setup script):
   - `requests`
   - `Pillow`
 
 ### Running the Application
 
-1. Load the environment variables you saved in `.env` (for example, `set -a; source .env; set +a`).
+The setup script provisions three `systemd` services that remain active in the background:
 
-2. Start the ALPR backend (port `9999`) which communicates with Plate Recognizer:
-   ```bash
-   python alpr/alpr.py
-   ```
+| Service | Port  | Description |
+| ------- | ----- | ----------- |
+| `alpr`  | 9999  | ALPR backend that communicates with Plate Recognizer and dispatches CRM webhooks. |
+| `capture` | 9998 | Web UI that offers random samples, manual uploads, and live camera capture. |
+| `crm`   | 10000 | Loyalty dashboard API and notification service. |
 
-3. In a new terminal, launch the capture service (port `9998`) that serves the web UI and forwards images to the ALPR backend:
-   ```bash
-   python capture/capture.py
-   ```
+Use `systemctl status <service>` to verify they are running. Example:
 
-4. Open `http://localhost:9998` in your browser. The capture service provides random image selection, file uploads, and the camera workflow, forwarding everything to the ALPR backend and displaying the annotated results inline. The camera modal will request permission the first time you use it.
+```bash
+sudo systemctl status alpr capture crm
+```
 
-#### CRM dashboard
+The services automatically read environment variables from `.env`. Update the file whenever you need to change credentials, then restart the services:
 
-If you want to explore the CRM workflow locally:
+```bash
+sudo systemctl restart alpr capture crm
+```
 
-1. Start the CRM server in a separate terminal:
-   ```bash
-   python crm/crm.py
-   ```
-   It listens on `http://localhost:10000`, automatically creates `crm/crm.db`, and can optionally send Telegram updates when loyalty tiers change.
-2. Keep `alpr/alpr.py` running so it can forward webhook notifications to the CRM after each recognition.
-3. Visit `http://localhost:10000/` (served directly by `crm/crm.py`) or open `crm/index.html` from any other static host to view the benefits dashboard. It fetches data directly from the CRM service's `/crm/benefits` endpoint, so make sure the page knows where your CRM instance lives by setting `window.CRM_BASE_URL` (for example with an inline script) or adding a `<meta name="crm-base-url" content="http://localhost:10000">` tag when running everything locally. When no explicit value is provided the page falls back to `http(s)://<current-host>:10000`, which lets you load the dashboard from another machine without editing the HTML as long as the CRM service is reachable on that host and port.
+Once the services are up:
 
-   > `alpr/alpr.py` no longer exposes a `/crm/benefits` proxy. The CRM microservice (`crm/crm.py`) is the single source of truth for loyalty data, serves the dashboard at `/`, `/index.html`, and `/crm.html`, and the page talks to it directly.
+1. Navigate to `http://<host>:9998` to explore the capture experience. The page forwards every interaction to the ALPR backend and displays the annotated response inline.
+2. Visit `http://<host>:10000/` to open the CRM dashboard served directly by the CRM microservice. The dashboard fetches data from `/crm/benefits` on the same host.
+3. Enable camera permissions in the browser to try the live capture workflow.
 
 ### Testing the API with `curl`
 
-Once `alpr/alpr.py` is running locally on port `9999`, you can exercise the backend directly from the command line:
+Even though the services run under `systemd`, you can still exercise their HTTP endpoints directly:
 
 1. **Process one of your local photos (ALPR backend)** – post a file using multipart form data. Replace `/path/to/local.jpg` with the image you want to analyze (it can be a file inside or outside the repository).
 
@@ -126,8 +118,6 @@ Once `alpr/alpr.py` is running locally on port `9999`, you can exercise the back
    ```
 
    The handler forwards the upload to Plate Recognizer and returns a JSON payload containing `image_base64` (a data URL with the annotated JPEG) and `api_response` (the raw API output). Annotated images are persisted under `alpr/output/`, and the CRM webhook is notified if reachable.
-
-If you want to interact with the capture service instead (port `9998`), make sure `capture/capture.py` is running and use the endpoints below:
 
 2. **Request a random sample image** – the capture service selects a file from `capture/images/`, sends it to the ALPR backend, and returns the annotated response.
 
@@ -145,9 +135,9 @@ If you want to interact with the capture service instead (port `9998`), make sur
 
    The JSON shape matches the direct backend call (`image_base64` + `api_response`) and, because it targets the CRM service, the visit is registered immediately.
 
-Remember that both flows require a valid `PLATEREC_TOKEN`; without it the server refuses to start.
+Remember that all flows require a valid `PLATEREC_TOKEN`; without it the servers refuse to start.
 
-### Installing systemd services
+### Installing systemd services manually
 
 `setup.sh` takes care of service installation automatically, but you can also control the behavior with environment variables:
 
@@ -159,86 +149,20 @@ sudo SERVICE_USER=deploy PYTHON_BIN=/opt/alpr-venv/bin/python ENV_FILE=/etc/alpr
 - `PYTHON_BIN` – Custom Python interpreter to use for the services. When omitted the script manages `.venv/bin/python` for you.
 - `ENV_FILE` – Path to the environment file loaded by the services (defaults to `<repo>/.env`).
 
-Running the script rewrites and enables the `capture.service`, `alpr.service`, and `crm.service` units using the values above and reloads `systemd` so changes take effect immediately.
+## CRM Benefit Logic
 
-### CRM benefit logic
+The CRM stores every sighting in `crm/crm.db` and derives benefits through the `_determine_benefit` helper in [`crm/crm.py`](crm/crm.py). The default implementation emits Portuguese guidance for:
 
-The CRM server applies a loyalty program whenever it receives recognition results from `alpr/alpr.py`:
+- the very first visit ("Primeira visita! ..."),
+- a quick return visit within the first two detections,
+- repeat customers with several recent visits, and
+- highly engaged drivers who have accumulated many check-ins.
 
-1. Ignore candidate plates whose confidence score is below **0.7**.
-2. If any remaining candidate already exists in the SQLite database, append a new visit record for that plate using the provided timestamp (or current UTC time).
-3. Otherwise, create a new visit for the highest-scoring candidate.
-4. Aggregate visits per plate and map the total count to a benefit tier:
-   - 1 visit → Introduce the loyalty program.
-   - 2–3 visits → Free espresso.
-   - 4–10 visits → Free espresso + pão de queijo.
-   - 11+ visits → Pump discount + espresso + pão de queijo.
+Tweak the messages or thresholds inside `_determine_benefit` to reflect your own loyalty program. Telegram notifications fire whenever a driver crosses into a new tier and the relevant bot tokens are present in `.env`.
 
-You can inspect the raw data via the auxiliary endpoints exposed by `crm/crm.py`:
+## Troubleshooting
 
-- `GET /visits` – chronological list of visit entries.
-- `GET /consolidated` – aggregated totals per plate.
-- `GET /crm/benefits` – same consolidated data plus the loyalty tier (with permissive CORS, used by `crm/index.html`).
-- `GET /benefits` – benefits endpoint without CORS headers (useful for same-origin clients).
-- `GET /debug/memory` – lightweight diagnostic snapshot of the in-memory visit cache.
+- **Services fail to start** – run `sudo journalctl -u alpr -u capture -u crm -f` to tail the logs and inspect errors.
+- **Missing Plate Recognizer token** – edit `.env`, set `PLATEREC_TOKEN`, and restart the services.
+- **Firewall issues** – ensure ports 9998, 9999, and 10000 are reachable from the devices you want to demo on.
 
-### Environment variables
-
-- `PLATEREC_TOKEN` (**required**) – Plate Recognizer API token used by `alpr/alpr.py`. Without it the HTTP server refuses to start.
-- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (optional) – enable Telegram notifications for new CRM benefit tiers when both are provided to `crm/crm.py`.
-- Optional: define these variables in a `.env` file and export them before launching, or inject them in the shell/CI environment. Other configuration values (ports, CRM URL) can be changed directly in `alpr/alpr.py` or `crm/crm.py` if needed.
-
-### Accessible web components
-
-- `index.html` – main ALPR workflow. Provides random image selection, file upload, camera capture, and displays the annotated result alongside the raw JSON returned by the API.
-- `crm/index.html` – CRM loyalty dashboard. Periodically polls the CRM server's `/crm/benefits` endpoint (configurable through `window.CRM_BASE_URL` or a `crm-base-url` meta tag) and renders the table of plates, last visit dates, and earned perks.
-
-### Component interaction diagram
-
-```
-┌─────────────┐      static assets + UI        ┌────────────────────┐
-│  Web browser│◀──────────────────────────────▶│ capture/capture.py │
-└──────┬──────┘    /api/random, /api/process   │     (port 9998)    │
-       │                                       └─────────┬──────────┘
-       │                                               uploads image bytes
-       ▼                                                       ▼
-                                  ┌────────────────────────────────────────┐
-                                  │            alpr/alpr.py (9999)         │
-                                  │  Annotates + returns base64 + notifies │
-                                  └───────────────┬────────────────────────┘
-                                                  │ webhook JSON
-                                                  ▼
-                                  ┌────────────────────────────────────────┐
-                                  │           crm/crm.py (10000)           │
-                                  └────────────────────────────────────────┘
-```
-
-### How It Works
-
-1. **Random sample flow** (`GET /get_data`)
-   - The server selects a random file from `images/`.
-   - The image is sent to the Plate Recognizer API.
-   - The response JSON is used to annotate the image, which is saved in `output/`.
-   - The frontend receives the annotated image URL and the raw JSON response and displays both.
-
-2. **Upload flow** (`POST /process`)
-   - The frontend posts your selected image via `multipart/form-data`.
-   - The server stores the upload temporarily in `output/`, forwards it to the API, and annotates the result.
-   - As above, it returns the annotated image path and JSON payload to the browser.
-
-### Development Tips
-
-- When adding your own images for testing, place them inside the `images/` folder.
-- Annotated files accumulate inside `output/`; feel free to clean it periodically.
-- The backend tries to load a truetype font for the overlays. If none is found, it falls back to the default Pillow bitmap font, producing a warning in the console.
-- The frontend magnifier recalculates dimensions on image load, scroll, and resize events. If you change the layout drastically, review the logic inside `script.js`.
-
-### Troubleshooting
-
-- **`RuntimeError: Missing environment variable PLATEREC_TOKEN`** – Ensure the token is exported before starting `alpr/alpr.py`.
-- **Font warning** – Install a truetype font (e.g., DejaVu Sans) or update the `font_paths` list in `alpr/alpr.py` so Pillow can render overlay text cleanly.
-- **CORS issues** – When serving the frontend from a different origin, configure CORS headers or proxy the API endpoints so the browser can reach them without cross-origin errors.
-
-### License
-
-This project is provided as-is for demonstration purposes. Refer to the Plate Recognizer terms for API usage guidelines.
