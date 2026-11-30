@@ -2,6 +2,17 @@
 
 This project is the practical implementation of the capstone project for my Master in Digital Transformation program at PUC-Rio.
 
+## TL;DR
+
+- **What it is:** a license-plate recognition + CRM demo. It reads plates from a photo or a live camera, logs each visit, shows loyalty benefits on a dashboard and can send Telegram alerts.
+- **You need:** Ubuntu/Debian and a [Plate Recognizer](https://platerecognizer.com/) API token.
+- **Install** (creates three systemd services):
+  ```bash
+  git clone https://github.com/jpfranca-br/alpr.git && cd alpr
+  sudo ./setup.sh        # asks you to put PLATEREC_TOKEN in .env
+  ```
+- **Use:** open `http://<host>:9998` for capture (random sample, upload or camera) and `http://<host>:10000` for the CRM dashboard.
+
 ## Marketing Overview
 
 The ALPR Demo Application is a turnkey showcase for Automatic License Plate Recognition. In a single download you get a polished user experience that highlights how retailers, mobility companies, or innovation teams can welcome drivers, recognize loyal customers, and delight them with personalized perks. Launch the demo in minutes, walk stakeholders through interactive scenarios, and demonstrate how camera captures, instant recognition, and loyalty automation come together to create memorable touchpoints.
